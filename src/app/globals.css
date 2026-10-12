@@ -1,26 +1,424 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #141414;
+  --paper: #ffffff;
+  --cream: #fff6dc;
+  --amber: #fdbe45;
+  --lime: #d4f27a;
+  --muted: #5c5c5c;
+  --line: 2.4px;
+  --radius: 14px;
+  --shadow: 4px 4px 0 0 var(--ink);
+  --shadow-sm: 2.5px 2.5px 0 0 var(--ink);
+
+  /* One colour per brick category. */
+  --cat-event: #fdbe45;
+  --cat-logic: #b9a8ff;
+  --cat-data: #8fd3ff;
+  --cat-agent: #ffa8cf;
+  --cat-crypto: #9be7a8;
+  --cat-action: #ffad8a;
+
+  --ok: #1f9d55;
+  --bad: #d64545;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-cream: var(--cream);
+  --color-amber: var(--amber);
+  --color-lime: var(--lime);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-display), system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-display), system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--amber);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Soft dotted backdrop used behind heroes and canvases. */
+.dots {
+  background-image: radial-gradient(rgba(20, 20, 20, 0.13) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+/* ---------- Type ---------- */
+
+.display {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.05em;
+  line-height: 0.92;
+  font-size: clamp(2.6rem, 9vw, 5.3rem);
+}
+
+.display .pop {
+  color: var(--amber);
+  -webkit-text-stroke: 2.4px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 4px 4px 0 var(--ink);
+}
+
+.h2 {
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  font-size: clamp(1.8rem, 4.6vw, 2.9rem);
+}
+
+.eyebrow {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.lede {
+  font-size: clamp(1rem, 2.2vw, 1.2rem);
+  line-height: 1.45;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.mono {
+  font-family: var(--font-code), ui-monospace, monospace;
+}
+
+/* ---------- Surfaces ---------- */
+
+.card {
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.card-cream {
+  background: var(--cream);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition:
+    transform 90ms ease,
+    box-shadow 90ms ease;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 0 var(--ink);
+}
+
+.btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 0 var(--ink);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: var(--shadow);
+}
+
+.btn-primary {
+  background: var(--amber);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  border-radius: 11px;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-sm:hover {
+  box-shadow: 3.5px 3.5px 0 0 var(--ink);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.tag-working {
+  background: var(--lime);
+}
+
+.tag-demo {
+  background: var(--amber);
+}
+
+.tag-off {
+  background: #ececec;
+}
+
+.field {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line) solid var(--ink);
+  border-radius: 11px;
+}
+
+.field::placeholder {
+  color: #9a9a9a;
+}
+
+/* ---------- Ticker ---------- */
+
+.ticker {
+  overflow: hidden;
+  background: var(--cream);
+  border-block: var(--line) solid var(--ink);
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  gap: 34px;
+  padding: 7px 0;
+  animation: ticker 48s linear infinite;
+}
+
+.ticker:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- Bricks ---------- */
+
+.brick {
+  --cat: var(--cat-logic);
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--cat);
+  border: var(--line) solid var(--ink);
+  border-radius: 12px;
+  padding: 7px 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition:
+    box-shadow 160ms ease,
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.brick[data-cat="event"] {
+  --cat: var(--cat-event);
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+}
+
+.brick[data-cat="logic"] {
+  --cat: var(--cat-logic);
+}
+
+.brick[data-cat="data"] {
+  --cat: var(--cat-data);
+}
+
+.brick[data-cat="agent"] {
+  --cat: var(--cat-agent);
+}
+
+.brick[data-cat="crypto"] {
+  --cat: var(--cat-crypto);
+}
+
+.brick[data-cat="action"] {
+  --cat: var(--cat-action);
+}
+
+.brick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.brick-code {
+  font-family: var(--font-code), ui-monospace, monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 5px;
+}
+
+.brick-field {
+  display: inline-block;
+  max-width: 100%;
+  padding: 1px 8px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.brick-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 8px;
+  background: var(--cat);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+}
+
+.brick-empty {
+  display: inline-block;
+  min-width: 34px;
+  height: 22px;
+  border: 2px dashed var(--ink);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.brick-slot {
+  margin: 7px 0 2px 8px;
+  padding: 7px 0 7px 10px;
+  border-left: 5px solid var(--ink);
+  border-radius: 3px;
+}
+
+.brick-slot-name {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  margin-bottom: 5px;
+}
+
+.brick-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.brick[data-status="executed"] {
+  box-shadow: 0 0 0 4px var(--lime), var(--shadow-sm);
+}
+
+.brick[data-status="failed"] {
+  box-shadow: 0 0 0 4px var(--bad), var(--shadow-sm);
+}
+
+.brick[data-status="skipped"] {
+  opacity: 0.42;
+}
+
+.brick[data-status="active"] {
+  transform: translateX(4px);
+  box-shadow: 0 0 0 4px var(--ink), var(--shadow-sm);
+}
+
+.brick-value[data-status="failed"] {
+  box-shadow: 0 0 0 3px var(--bad);
+}
+
+/* ---------- Motion ---------- */
+
+.bob {
+  animation: bob 3.6s ease-in-out infinite;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-8px) rotate(-2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track,
+  .bob {
+    animation: none;
+  }
+
+  .btn,
+  .brick {
+    transition: none;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
 }

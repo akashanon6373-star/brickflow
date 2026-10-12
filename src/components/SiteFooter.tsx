@@ -1,0 +1,58 @@
+import Link from "next/link";
+import { Mascot } from "./Mascot";
+
+const COLUMNS = [
+  {
+    title: "Build",
+    links: [
+      { href: "/build", label: "Builder" },
+      { href: "/templates", label: "Templates" },
+      { href: "/bricks", label: "All bricks" },
+    ],
+  },
+  {
+    title: "Run",
+    links: [
+      { href: "/build#test", label: "Test runs" },
+      { href: "/settings", label: "Integrations" },
+    ],
+  },
+];
+
+export function SiteFooter() {
+  return (
+    <footer className="mt-20 border-t-[2.4px] border-ink bg-cream">
+      <div className="wrap grid gap-10 py-12 md:grid-cols-[1.6fr_1fr_1fr]">
+        <div>
+          <div className="flex items-center gap-2 font-extrabold tracking-[0.08em]">
+            <Mascot size={30} />
+            BRICKFLOW
+          </div>
+          <p className="mt-3 max-w-md text-sm font-medium text-muted">
+            A visual studio for crypto automations and AI agents on Solana. Test runs use simulated events and demo data is
+            always labelled. Agents can only propose transfers; a person signs. Nothing here is financial advice.
+          </p>
+        </div>
+        {COLUMNS.map((column) => (
+          <div key={column.title}>
+            <p className="eyebrow">{column.title}</p>
+            <ul className="mt-3 space-y-2 text-sm font-bold">
+              {column.links.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} className="hover:underline decoration-[3px] underline-offset-4">
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="border-t-[2.4px] border-ink">
+        <p className="wrap py-4 text-xs font-bold text-muted">
+          BrickFlow is not affiliated with the LEGO Group. Brick styling is original and generic.
+        </p>
+      </div>
+    </footer>
+  );
+}

@@ -34,6 +34,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function specToWorkspace(
   spec: unknown,
   limits: Pick<Limits, "maxBlocks" | "maxDepth"> = DEFAULT_LIMITS,
+  /** Override to get stable ids, e.g. for previews rendered on the server. */
+  makeId: () => string = newId,
 ): SpecResult {
   const issues: SpecIssue[] = [];
   const blocks: Record<string, Block> = {};
@@ -58,7 +60,7 @@ export function specToWorkspace(
       if (!["type", "fields", "inputs", "slots"].includes(key)) issues.push({ path, message: `Unknown property "${key}".` });
     }
 
-    const block = createBlock(raw.type, newId());
+    const block = createBlock(raw.type, makeId());
     blocks[block.id] = block;
     paths.set(block.id, path);
 

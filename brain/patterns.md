@@ -27,3 +27,13 @@ Don't: substitute plausible numbers on a provider failure — throw, so the bric
 When: a brick does something visible (post, alert, proposal).
 How: push an `Effect` onto the receipt; the caller (browser store or cloud runner) persists it.
 Don't: write to a database or move funds from inside the interpreter.
+
+## UI styling
+When: any new page or component.
+How: use the classes in `src/app/globals.css` (`.card`, `.btn`, `.btn-primary`, `.pill`, `.tag`, `.field`, `.display`, `.h2`, `.eyebrow`, `.lede`, `.wrap`, `.dots`) plus Tailwind utilities for layout. Ink outline 2.4px, radius 14px, hard 4px shadow, amber accent.
+Don't: add new colours or shadow styles per page.
+
+## Rendering bricks
+When: showing a program.
+How: `<Program ws={...} status={...} />` from `src/components/Bricks.tsx`. For static previews build the workspace with `previewWorkspace(spec)` (stable ids, safe on the server). Brick wording lives in `src/components/brickText.ts`.
+Don't: call `specToWorkspace` with random ids in a server component.

@@ -7,7 +7,7 @@ bricks, validated before they run, executed by a sandboxed interpreter that retu
 Built from `BrickFlow-PRD.pdf` (v1.0). This repo is a fresh build, not the original `Brikk` repo.
 
 ## Stack
-- Frontend: Next.js 16 (App Router, `cacheComponents: true`), React 19, TypeScript, Tailwind v4. UI not built yet.
+- Frontend: Next.js 16 (App Router, `cacheComponents: true`), React 19, TypeScript, Tailwind v4, Bricolage Grotesque + JetBrains Mono.
 - Backend: Next.js route handlers under `src/app/api`, logic in `src/server`.
 - Engine: `src/engine` — no Node or Next imports, runs in browser, server and tests.
 - DB: Supabase (Postgres + auth + RLS), schema in `supabase/schema.sql`.
@@ -30,7 +30,9 @@ See `mistakes.md`. Rate limits and the in-memory nonce store are per server inst
 ## Current State
 - Working: engine, validator, interpreter, templates, import/export, all API routes, cloud runner, Solana prepare (simulated on devnet).
 - Not verified live: Solana submit and verify-launch (devnet faucet was rate limited on 2026-10-13); Supabase store; Claude path of the AI Builder (no key).
-- Not built: all pages and the visual editor, wallet connection UI, zustand stores, browser e2e tests.
+- UI (added 2026-10-13): design system in `src/app/globals.css` styled after circuitdev.fun; pages Home, /build (prompt + read-only bricks + test run), /templates, /bricks, /settings.
+- Not verified in a browser: /build, /templates, /bricks, /settings (only the home hero was seen; the rest was checked from build output).
+- Not built: drag-and-snap editor, Launch page and wallet connection, Monitor, Explore, projects list, browser e2e tests.
 
 ## Roadmap Snapshot
 See `roadmap.md`.
