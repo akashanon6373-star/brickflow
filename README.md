@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BrickFlow
 
-## Getting Started
+A visual, snap-together studio for building, testing and running crypto automations and AI agents on Solana.
+This repository currently contains the **engine and backend**. The visual editor and pages are not built yet.
 
-First, run the development server:
+## What is here
+
+| Area | Location | Notes |
+|---|---|---|
+| Brick registry (52 bricks, 6 categories) | `src/engine/registry.ts` | Typed fields, sockets and slots |
+| Workspace operations | `src/engine/workspace.ts` | Pure functions: add, snap, detach, extract, delete, duplicate |
+| Validator | `src/engine/validate.ts` | Missing values, loose bricks, type checks, nesting, cycles |
+| Interpreter and receipts | `src/engine/interpreter.ts` | Step budget, timeout, cancel, bounded loops and waits |
+| Program specs, templates, projects | `src/engine/spec.ts`, `templates.ts`, `project.ts` | 7 templates; versioned JSON import/export |
+| AI Builder | `src/server/ai.ts` | Claude on the server, or a labelled demo planner without a key |
+| Market data, webhooks | `src/server/market.ts`, `webhooks.ts` | Demo/simulated unless configured |
+| Solana | `src/server/solana/` | Network lock, sealed intents, transfer and Token-2022 launch, on-chain verification |
+| Cloud runner | `src/server/cloud/` | Timer and volume triggers, signed inbound webhooks, approvals |
+| Database | `supabase/schema.sql` | Tables with row-level security |
+
+## API
+
+| Route | Purpose |
+|---|---|
+| `GET /api/status` | State of every integration: working, demo or not configured |
+| `POST /api/ai/build` `{prompt}` | Returns a validated program spec |
+| `POST /api/ai/text` `{prompt}` | Short AI text |
+| `GET /api/market/tokens[?symbol=]` | Token stats; `demo: true` means DEMO DATA |
+| `POST /api/webhooks/send` `{url, body}` | Outbound webhook (simulated unless enabled) |
+| `GET /api/solana/wallet[?address=]` | RPC health, or a wallet balance |
+| `POST /api/solana/wallet` `{address}` | Test SOL airdrop (refused on mainnet) |
+| `POST /api/solana/prepare` | Builds and simulates a `transfer` or `launch`; returns a review, the transaction and a sealed intent |
+| `POST /api/solana/submit` `{signedTransaction, intent}` | Broadcasts only if byte-identical to what was reviewed |
+| `GET /api/solana/status?signature=` | Confirmation state |
+| `POST /api/solana/verify-launch` `{signature, intent}` | Reads the mint back from the chain and checks it |
+| `POST /api/cron/tick` | Scheduler pass (needs `Authorization: Bearer CRON_SECRET`) |
+| `POST /api/hooks/{deploymentId}` | Signed inbound webhook for a deployed agent |
+
+## Run it
+
+```bash
+npm install
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+With no configuration the app runs in local/demo mode. Copy `.env.example` to `.env.local` to switch integrations on.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Check it
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+```
 
-## Learn More
+```bash
+npm run typecheck
+```
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+To rehearse a real launch and transfer on a test network, start the server with `SOLANA_CLUSTER=devnet` and
+`TX_INTENT_SECRET` set, then run `node scripts/rehearse.mjs http://localhost:3000`. It uses a throwaway keypair in
+place of a wallet and refuses to run against mainnet.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Safety rules
 
-## Deploy on Vercel
+- No seed phrase or private key is ever requested, stored or transmitted. Signing happens only in the user's wallet.
+- Agents can only propose transfers. A person reviews and signs each one.
+- A launch or transfer is done only after on-chain confirmation, and launches are read back and checked.
+- Prices, volume, liquidity, holders and confirmations are never invented. Demo data is always labelled.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+BrickFlow is not affiliated with the LEGO Group and gives no financial, investment or legal advice.

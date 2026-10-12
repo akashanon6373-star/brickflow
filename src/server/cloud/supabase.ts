@@ -1,0 +1,137 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Value, Workspace } from "@/engine/types";
+import { env } from "../http";
+import type { NonceStore } from "../solana/intent";
+import type { CloudStore, Deployment, TriggerState } from "./store";
+
+export function cloudAuthConfigured(): boolean {
+  return env("NEXT_PUBLIC_SUPABASE_URL") !== undefined && env("NEXT_PUBLIC_SUPABASE_ANON_KEY") !== undefined;
+}
+
+export function cloudRunnerConfigured(): boolean {
+  return env("NEXT_PUBLIC_SUPABASE_URL") !== undefined && env("SUPABASE_SERVICE_ROLE_KEY") !== undefined;
+}
+
+let admin: SupabaseClient | undefined;
+
+/** SEC-7: the service-role client bypasses row-level security and must never reach the browser. */
+function adminClient(): SupabaseClient | null {
+  if (!cloudRunnerConfigured()) return null;
+  return (admin ??= createClient(env("NEXT_PUBLIC_SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }));
+}
+
+interface DeploymentRow {
+  id: string;
+  user_id: string;
+  name: string;
+  workspace: Workspace;
+  version: number;
+  status: "active" | "paused";
+  webhook_secret: string;
+  transfer_limit_sol: number | string;
+  preview_limit_usd: number | string;
+  state: Record<string, TriggerState> | null;
+}
+
+const COLUMNS = "id,user_id,name,workspace,version,status,webhook_secret,transfer_limit_sol,preview_limit_usd,state";
+
+const toDeployment = (row: DeploymentRow): Deployment => ({
+  id: row.id,
+  userId: row.user_id,
+  name: row.name,
+  workspace: row.workspace,
+  version: row.version,
+  status: row.status,
+  webhookSecret: row.webhook_secret,
+  transferLimitSol: Number(row.transfer_limit_sol),
+  previewLimitUsd: Number(row.preview_limit_usd),
+  state: row.state ?? {},
+});
+
+function check(error: { message: string } | null, what: string): void {
+  if (error) throw new Error(`${what}: ${error.message}`);
+}
+
+export function supabaseCloudStore(): CloudStore | null {
+  const db = adminClient();
+  if (!db) return null;
+  return {
+    async listActiveDeployments() {
+      const { data, error } = await db.from("deployments").select(COLUMNS).eq("status", "active").limit(500);
+      check(error, "Could not load deployments");
+      return ((data ?? []) as DeploymentRow[]).map(toDeployment);
+    },
+    async getDeployment(id) {
+      const { data, error } = await db.from("deployments").select(COLUMNS).eq("id", id).maybeSingle();
+      check(error, "Could not load the deployment");
+      return data ? toDeployment(data as DeploymentRow) : null;
+    },
+    async saveState(id, state) {
+      const { error } = await db.from("deployments").update({ state }).eq("id", id);
+      check(error, "Could not save trigger state");
+    },
+    async saveRun(deployment, receipt) {
+      const { error } = await db.from("runs").insert({
+        id: receipt.runId,
+        deployment_id: deployment.id,
+        user_id: deployment.userId,
+        outcome: receipt.outcome,
+        receipt,
+      });
+      check(error, "Could not save the run");
+    },
+    async createApproval(deployment, runId, proposal) {
+      const { error } = await db.from("approvals").insert({
+        deployment_id: deployment.id,
+        user_id: deployment.userId,
+        run_id: runId,
+        to_address: proposal.to,
+        sol: proposal.sol,
+        memo: proposal.memo,
+      });
+      check(error, "Could not save the approval request");
+    },
+    memory(deployment) {
+      return {
+        async get(agent, key) {
+          const { data, error } = await db
+            .from("agent_memory")
+            .select("value")
+            .eq("deployment_id", deployment.id)
+            .eq("agent", agent)
+            .eq("key", key)
+            .maybeSingle();
+          check(error, "Could not read agent memory");
+          return ((data as { value: Value } | null)?.value ?? null) as Value;
+        },
+        async set(agent, key, value) {
+          const { error } = await db.from("agent_memory").upsert({
+            deployment_id: deployment.id,
+            user_id: deployment.userId,
+            agent,
+            key,
+            value,
+            updated_at: new Date().toISOString(),
+          });
+          check(error, "Could not save agent memory");
+        },
+      };
+    },
+  };
+}
+
+/** Replay protection that holds across serverless instances: the primary key rejects a reused nonce. */
+export function supabaseNonceStore(): NonceStore | null {
+  const db = adminClient();
+  if (!db) return null;
+  return {
+    async use(nonce, expiresAt) {
+      const { error } = await db.from("used_nonces").insert({ nonce, expires_at: new Date(expiresAt).toISOString() });
+      if (!error) return true;
+      if (error.code === "23505") return false;
+      throw new Error(`Could not record the transaction nonce: ${error.message}`);
+    },
+  };
+}

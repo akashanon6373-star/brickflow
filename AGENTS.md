@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Project brain
+
+Before a task, read `brain/master-memory.md`, `brain/architecture.md`, `brain/patterns.md` and `brain/mistakes.md`. Change only what was asked, match existing patterns, and update the brain files when a pattern, decision or fix is new.
