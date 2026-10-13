@@ -2,12 +2,12 @@
 
 :root {
   /* Dark "control room" theme: pale periwinkle on deep navy, hairline rules, cut corners. */
-  --ink: #d6ddff;
+  --ink: #eaeeff;
   --paper: #020a18;
   --cream: #081226;
   --amber: #cdd6ff;
-  --lime: #9be7a8;
-  --muted: #8c97bd;
+  --lime: #5fe38d;
+  --muted: #a9b3d9;
   --rule: rgba(205, 214, 255, 0.2);
   --rule-strong: rgba(205, 214, 255, 0.45);
   /* Text and outlines on top of bright fills (buttons, bricks, tags). */
@@ -16,12 +16,12 @@
   --cut: 10px;
 
   /* One colour per brick category. */
-  --cat-event: #fdbe45;
-  --cat-logic: #b9a8ff;
-  --cat-data: #8fd3ff;
-  --cat-agent: #ffa8cf;
-  --cat-crypto: #9be7a8;
-  --cat-action: #ffad8a;
+  --cat-event: #ffb62e;
+  --cat-logic: #a88cff;
+  --cat-data: #5cc6ff;
+  --cat-agent: #ff8cc2;
+  --cat-crypto: #5fe38d;
+  --cat-action: #ff9466;
 
   --ok: #9be7a8;
   --bad: #ff7a8a;
@@ -410,15 +410,19 @@ button.pill:hover {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 35%, #0b1a3a 0%, var(--paper) 62%);
+  background:
+    radial-gradient(ellipse 60% 45% at 18% 12%, rgba(110, 72, 255, 0.8), transparent 72%),
+    radial-gradient(ellipse 55% 45% at 86% 22%, rgba(0, 170, 255, 0.6), transparent 72%),
+    radial-gradient(ellipse 70% 40% at 60% 100%, rgba(255, 50, 160, 0.5), transparent 72%),
+    linear-gradient(180deg, #070b2c 0%, #0c1550 48%, #050a24 100%);
 }
 
-/* Dims the scene so text and panels stay readable on top of it. */
+/* Darkens only the bottom edge, behind the bottom bar. */
 .stage::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgba(2, 10, 24, 0.35), rgba(2, 10, 24, 0.62));
+  background: linear-gradient(transparent 72%, rgba(3, 7, 23, 0.55));
 }
 
 .stage canvas {
@@ -437,7 +441,9 @@ button.pill:hover {
 }
 
 .chapter {
-  text-shadow: 0 2px 18px var(--paper);
+  text-shadow:
+    0 1px 2px rgba(3, 7, 23, 0.9),
+    0 2px 22px rgba(3, 7, 23, 0.95);
   position: relative;
   z-index: 1;
   min-height: 100svh;

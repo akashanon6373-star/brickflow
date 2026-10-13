@@ -7,7 +7,7 @@ export interface Chapter {
   label: string;
 }
 
-const BRICK_COLORS = [0xfdbe45, 0xb9a8ff, 0x8fd3ff, 0xffa8cf, 0x9be7a8, 0xffad8a];
+const BRICK_COLORS = [0xffb020, 0x8b6bff, 0x2fb4ff, 0xff4fa3, 0x34d97b, 0xff6f3c];
 const LAYERS = 12;
 const PER_LAYER = 10;
 const BRICK_HEIGHT = 1.2;
@@ -49,17 +49,25 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
       const scene = new THREE.Scene();
-      scene.fog = new THREE.Fog(0x020a18, 22, 62);
+      scene.fog = new THREE.Fog(0x0a1348, 42, 110);
       const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
 
-      scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x05102a, 1.1));
-      const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2a6a, 1.9));
+      const sun = new THREE.DirectionalLight(0xffffff, 3);
       sun.position.set(8, 14, 6);
       scene.add(sun);
-      const core = new THREE.PointLight(0x8fa4ff, 60, 30);
+      const core = new THREE.PointLight(0x8fa4ff, 90, 34);
       scene.add(core);
+      // Two coloured rim lights give the bricks a neon edge against the dark sky.
+      const rimCool = new THREE.PointLight(0x22d3ff, 900, 80);
+      rimCool.position.set(-22, 10, -14);
+      const rimWarm = new THREE.PointLight(0xff3fa4, 700, 80);
+      rimWarm.position.set(24, 4, 12);
+      // A light that travels with the camera, so the side facing the viewer is never in shadow.
+      const fill = new THREE.DirectionalLight(0xffffff, 1.6);
+      scene.add(rimCool, rimWarm, fill);
 
-      const grid = new THREE.GridHelper(120, 120, 0x40528f, 0x14204a);
+      const grid = new THREE.GridHelper(160, 160, 0x4f7dff, 0x1b2c6e);
       grid.position.y = -0.62;
       scene.add(grid);
 
@@ -67,10 +75,23 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
       const body = new THREE.BoxGeometry(2, BRICK_HEIGHT, 1);
       const studs = [-0.5, 0.5].map((x) => new THREE.CylinderGeometry(0.28, 0.28, 0.22, 20).translate(x, BRICK_HEIGHT / 2 + 0.11, 0));
       const brick = mergeGeometries([body, ...studs]);
-      const material = new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.08 });
+      const material = new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.05 });
       const count = LAYERS * PER_LAYER;
       const mesh = new THREE.InstancedMesh(brick, material, count);
       scene.add(mesh);
+
+      // A slowly turning field of stars far behind everything.
+      const starPositions = new Float32Array(900 * 3);
+      let starSeed = 11;
+      const starRandom = () => ((starSeed = (starSeed * 16807) % 2147483647) - 1) / 2147483646;
+      for (let i = 0; i < 900; i++) {
+        const direction = new THREE.Vector3(starRandom() - 0.5, starRandom() * 0.7 + 0.02, starRandom() - 0.5).normalize().multiplyScalar(70 + starRandom() * 25);
+        starPositions.set([direction.x, direction.y, direction.z], i * 3);
+      }
+      const starGeometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+      const starMaterial = new THREE.PointsMaterial({ color: 0xdfe6ff, size: 0.32, sizeAttenuation: true, transparent: true, opacity: 0.9, fog: false });
+      const stars = new THREE.Points(starGeometry, starMaterial);
+      scene.add(stars);
 
       const radius = (PER_LAYER * 2.06) / (2 * Math.PI);
       const home: { position: import("three").Vector3; rotation: import("three").Quaternion }[] = [];
@@ -148,8 +169,10 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         camera.position.set(Math.cos(orbit) * distance, 6 + built * 8, Math.sin(orbit) * distance);
         target.set(0, 2 + built * LAYERS * BRICK_HEIGHT * 0.42, 0);
         camera.lookAt(target);
+        fill.position.copy(camera.position);
         core.position.set(0, 1 + built * LAYERS * BRICK_HEIGHT * 0.6, 0);
 
+        stars.rotation.y = time * 0.006;
         renderer.render(scene, camera);
         if (first) {
           first = false;
@@ -166,6 +189,8 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         studs.forEach((stud) => stud.dispose());
         material.dispose();
         grid.dispose();
+        starGeometry.dispose();
+        starMaterial.dispose();
         renderer.dispose();
       };
       if (disposed) cleanup();
