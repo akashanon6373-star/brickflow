@@ -42,3 +42,8 @@ Don't: call `specToWorkspace` with random ids in a server component.
 When: changing the home backdrop.
 How: everything lives in `Immersive.tsx`; three.js is loaded with a dynamic import inside the effect, bricks are one InstancedMesh, and scroll progress drives both the build and the camera. Dispose everything in the cleanup.
 Don't: import three at module top level (it would land in every page bundle), or leave the loader up if WebGL fails.
+
+## Responsive layout
+When: any layout change.
+How: check at 375px, 768px and desktop. Phone and tablet rules live at the end of `globals.css` (`max-width: 1023px`, `767px`, `639px`, and `pointer: coarse` for tap targets). `--header-h` must match the header height (two rows below 768px) because the first home chapter subtracts it.
+Don't: put content at the very bottom of a home chapter; the fixed bottom bar covers the last ~50px.

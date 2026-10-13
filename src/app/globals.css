@@ -14,6 +14,7 @@
   --on-bright: #050b1a;
   --line: 1px;
   --cut: 10px;
+  --header-h: 58px;
 
   /* One colour per brick category. */
   --cat-event: #ffb62e;
@@ -453,6 +454,12 @@ button.pill:hover {
   padding-block: 120px 96px;
 }
 
+/* The first chapter starts below the sticky header, so it is shorter by the header's height. */
+.chapter:first-of-type {
+  min-height: calc(100svh - var(--header-h));
+  padding-top: 32px;
+}
+
 .loader {
   position: fixed;
   inset: 0;
@@ -510,6 +517,79 @@ button.pill:hover {
 /* Keeps the footer clear of the fixed bottom bar on the home page. */
 body:has(.hud-bar) footer {
   padding-bottom: 52px;
+}
+
+/* ---------- Phones and tablets ---------- */
+
+@media (max-width: 1023px) {
+  /* Blur over a live 3D canvas is costly on phones and tablets; a more solid panel reads just as well. */
+  .card {
+    background: rgba(8, 18, 38, 0.93);
+    backdrop-filter: none;
+  }
+
+  .card-cream {
+    background: rgba(14, 26, 52, 0.95);
+  }
+}
+
+@media (max-width: 767px) {
+  /* The header has a second row of links below 768px. */
+  :root {
+    --header-h: 97px;
+  }
+}
+
+@media (max-width: 639px) {
+  .wrap {
+    padding-inline: 16px;
+  }
+
+  /* Leaves room for the two-row header above and the fixed bar below. */
+  .chapter {
+    padding-block: 96px 92px;
+  }
+
+  /* On a narrow screen the text sits over the bricks, so the lower part of the scene is darkened more. */
+  .stage::after {
+    background: linear-gradient(transparent 30%, rgba(3, 7, 23, 0.82) 60%);
+  }
+
+  .frame {
+    inset: 6px;
+  }
+
+  .hud-bar {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .brick {
+    font-size: 0.8rem;
+  }
+}
+
+/* Comfortable tap targets on touch screens. */
+@media (pointer: coarse) {
+  .btn {
+    min-height: 46px;
+  }
+
+  .btn-sm {
+    min-height: 40px;
+    padding-inline: 14px;
+  }
+
+  button.pill {
+    min-height: 42px;
+  }
+
+  .field {
+    min-height: 46px;
+    font-size: 16px;
+  }
 }
 
 .bob {

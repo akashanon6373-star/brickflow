@@ -190,7 +190,7 @@ export function Builder() {
           void build(prompt);
         }}
       >
-        <label htmlFor="build-prompt" className="flex items-center gap-2 border-b border-rule bg-cream px-4 py-2 text-sm font-bold">
+        <label htmlFor="build-prompt" className="flex flex-col gap-x-2 gap-y-0.5 border-b border-rule bg-cream px-4 py-2 text-sm font-bold sm:flex-row sm:items-center">
           Ask the builder
           <span className="font-semibold text-muted">Describe the program in one sentence.</span>
         </label>

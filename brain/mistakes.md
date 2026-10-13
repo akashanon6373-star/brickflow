@@ -23,3 +23,9 @@
 - Problem: fetching full blocks or many balances from the public endpoint returns 429; faucets often refuse airdrops.
 - Fix: keep RPC calls minimal; use a dedicated RPC provider or a funded test wallet for rehearsals.
 - Status: Open (environmental)
+
+## Dev server serves an old stylesheet
+- Problem: edits to `src/app/globals.css` do not show up in `next dev`, even after a restart.
+- Cause: stale Turbopack cache under `.next/dev` (seen 2026-10-13 after running `next build` while the dev server was up).
+- Fix: stop the dev server, delete `.next/dev`, start it again. Avoid running `next build` while `next dev` is running.
+- Status: Workaround

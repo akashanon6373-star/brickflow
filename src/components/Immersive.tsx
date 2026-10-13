@@ -46,7 +46,9 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         setLoaded(100);
         return;
       }
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      // Phones have dense screens and weaker GPUs, so they render at a lower pixel ratio.
+      const small = window.matchMedia("(max-width: 1023px)").matches;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.5 : 2));
 
       const scene = new THREE.Scene();
       scene.fog = new THREE.Fog(0x0a1348, 42, 110);
@@ -165,9 +167,12 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         const built = clamp01(progress * 1.3);
         const orbit = progress * Math.PI * 1.5 + time * 0.04 + 0.6;
         // Stays outside the cloud of loose bricks so none of them fills the screen.
-        const distance = 34 - 7 * Math.sin(progress * Math.PI);
+        // A tall, narrow screen sees less to each side, so the camera backs away to keep everything in frame.
+        const portrait = camera.aspect < 1 ? 1 + (1 - camera.aspect) * 1.1 : 1;
+        const distance = (34 - 7 * Math.sin(progress * Math.PI)) * portrait;
         camera.position.set(Math.cos(orbit) * distance, 6 + built * 8, Math.sin(orbit) * distance);
-        target.set(0, 2 + built * LAYERS * BRICK_HEIGHT * 0.42, 0);
+        // In portrait the camera aims lower, which lifts the bricks into the upper part of the screen, clear of the text.
+        target.set(0, 2 + built * LAYERS * BRICK_HEIGHT * 0.42 - (portrait - 1) * 11, 0);
         camera.lookAt(target);
         fill.position.copy(camera.position);
         core.position.set(0, 1 + built * LAYERS * BRICK_HEIGHT * 0.6, 0);

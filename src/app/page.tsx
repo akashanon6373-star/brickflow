@@ -93,7 +93,7 @@ export default function Home() {
       <Immersive chapters={CHAPTERS} />
 
       <section id="build" className="chapter !justify-end text-center">
-        <div className="wrap flex flex-col items-center gap-6">
+        <div className="wrap flex flex-col items-center gap-4 sm:gap-6">
           <p className="eyebrow">Visual crypto automation studio · Solana</p>
           <h1 className="display max-w-3xl">
             We build crypto logic <span className="pop">brick by brick</span>
@@ -102,7 +102,7 @@ export default function Home() {
             Say what should happen. BrickFlow turns it into bricks you can read, test against simulated events, and run as an
             agent. No code, no seed phrases.
           </p>
-          <div className="flex flex-wrap justify-center gap-3">
+          <div className="flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
             <Link href="/build" className="btn btn-primary">
               ⁝ Explore the builder
             </Link>
@@ -144,9 +144,11 @@ export default function Home() {
               See all {TEMPLATES.length} →
             </Link>
           </div>
-          <div className="mt-7 grid gap-5 md:grid-cols-3">
-            {TEMPLATES.slice(0, 3).map((template) => (
-              <TemplateCard key={template.id} template={template} />
+          <div className="mt-7 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {TEMPLATES.slice(0, 3).map((template, i) => (
+              <div key={template.id} className={`grid min-w-0 ${i === 2 ? "md:max-lg:col-span-2" : ""}`}>
+                <TemplateCard template={template} />
+              </div>
             ))}
           </div>
         </div>
