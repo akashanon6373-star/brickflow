@@ -92,8 +92,8 @@ export default function Home() {
     <>
       <Immersive chapters={CHAPTERS} />
 
-      <section id="build" className="chapter !justify-end text-center">
-        <div className="wrap flex flex-col items-center gap-4 sm:gap-6">
+      <section id="build" className="chapter text-center">
+        <div className="hero-copy wrap flex flex-col items-center gap-4 sm:gap-6">
           <p className="eyebrow">Visual crypto automation studio · Solana</p>
           <h1 className="display max-w-3xl">
             We build crypto logic <span className="pop">brick by brick</span>
