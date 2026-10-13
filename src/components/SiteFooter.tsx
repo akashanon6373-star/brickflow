@@ -21,10 +21,10 @@ const COLUMNS = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-20 border-t-[2.4px] border-ink bg-cream">
+    <footer className="relative z-[1] mt-20 border-t border-rule bg-cream">
       <div className="wrap grid gap-10 py-12 md:grid-cols-[1.6fr_1fr_1fr]">
         <div>
-          <div className="flex items-center gap-2 font-extrabold tracking-[0.08em]">
+          <div className="flex items-center gap-2 font-bold tracking-[0.08em]">
             <Mascot size={30} />
             BRICKFLOW
           </div>
@@ -48,7 +48,7 @@ export function SiteFooter() {
           </div>
         ))}
       </div>
-      <div className="border-t-[2.4px] border-ink">
+      <div className="border-t border-rule">
         <p className="wrap py-4 text-xs font-bold text-muted">
           BrickFlow is not affiliated with the LEGO Group. Brick styling is original and generic.
         </p>

@@ -7,7 +7,7 @@ bricks, validated before they run, executed by a sandboxed interpreter that retu
 Built from `BrickFlow-PRD.pdf` (v1.0). This repo is a fresh build, not the original `Brikk` repo.
 
 ## Stack
-- Frontend: Next.js 16 (App Router, `cacheComponents: true`), React 19, TypeScript, Tailwind v4, Bricolage Grotesque + JetBrains Mono.
+- Frontend: Next.js 16 (App Router, `cacheComponents: true`), React 19, TypeScript, Tailwind v4, three.js, Space Grotesk + JetBrains Mono.
 - Backend: Next.js route handlers under `src/app/api`, logic in `src/server`.
 - Engine: `src/engine` — no Node or Next imports, runs in browser, server and tests.
 - DB: Supabase (Postgres + auth + RLS), schema in `supabase/schema.sql`.
@@ -30,8 +30,8 @@ See `mistakes.md`. Rate limits and the in-memory nonce store are per server inst
 ## Current State
 - Working: engine, validator, interpreter, templates, import/export, all API routes, cloud runner, Solana prepare (simulated on devnet).
 - Not verified live: Solana submit and verify-launch (devnet faucet was rate limited on 2026-10-13); Supabase store; Claude path of the AI Builder (no key).
-- UI (added 2026-10-13): design system in `src/app/globals.css` styled after circuitdev.fun; pages Home, /build (prompt + read-only bricks + test run), /templates, /bricks, /settings.
-- Not verified in a browser: /build, /templates, /bricks, /settings (only the home hero was seen; the rest was checked from build output).
+- UI: dark immersive theme styled after hubtown.co.in (2026-10-13). Home is a scroll-driven three.js scene (`src/components/Immersive.tsx`): loose bricks build a tower as you scroll, with loader, viewport frame, chapter index and bottom bar. Pages: Home, /build, /templates, /bricks, /settings.
+- Seen in a browser: home (desktop and 375px), /build including a prompt and a test run. Not looked at: /templates, /bricks, /settings in the dark theme.
 - Not built: drag-and-snap editor, Launch page and wallet connection, Monitor, Explore, projects list, browser e2e tests.
 
 ## Roadmap Snapshot

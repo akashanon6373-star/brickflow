@@ -39,9 +39,9 @@ export function LiveDemo() {
         </p>
         <Program ws={ws} status={status} />
       </div>
-      <div className="min-w-0 border-t-[2.4px] border-ink bg-cream p-5 md:border-l-[2.4px] md:border-t-0">
+      <div className="min-w-0 border-t border-rule bg-cream p-5 md:border-l md:border-t-0">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="font-extrabold">Execution receipt</p>
+          <p className="font-bold">Execution receipt</p>
           <button type="button" className="btn btn-sm" onClick={() => void run(event)} disabled={running}>
             {running ? "Running…" : "Run again"}
           </button>

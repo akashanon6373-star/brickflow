@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"] });
+const display = Space_Grotesk({ variable: "--font-display", subsets: ["latin"] });
 const code = JetBrains_Mono({ variable: "--font-code", subsets: ["latin"] });
 
 export const metadata: Metadata = {
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     "Snap together event, logic, agent and action bricks to build crypto automations and AI agents on Solana. No code, no seed phrases.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fdbe45" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#020a18" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

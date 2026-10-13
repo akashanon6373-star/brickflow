@@ -54,7 +54,7 @@ export function ReceiptView({ receipt }: { receipt: Receipt }) {
           {receipt.effects.map((effect, i) => {
             const { kind, text } = describe(effect);
             return (
-              <li key={i} className="rounded-[11px] border-2 border-ink bg-paper px-3 py-2">
+              <li key={i} className="border border-rule bg-paper px-3 py-2">
                 <p className="eyebrow">{kind}</p>
                 <p className="text-sm font-bold [overflow-wrap:anywhere]">{text}</p>
               </li>

@@ -41,13 +41,13 @@ export function Integrations() {
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-extrabold tracking-tight">Integrations</h2>
+        <h2 className="text-2xl font-bold tracking-normal">Integrations</h2>
         <button type="button" className="btn btn-sm" onClick={() => void load()}>
           Recheck
         </button>
       </div>
       {failed && (
-        <p role="alert" className="mt-4 rounded-[11px] border-[2.4px] border-ink bg-[#ffd9d9] p-4 font-bold">
+        <p role="alert" className="mt-4 alert font-bold">
           Could not load the integration status. Try again.
         </p>
       )}
@@ -56,7 +56,7 @@ export function Integrations() {
         {items?.map((item) => (
           <li key={item.id} className="card min-w-0 p-4">
             <div className="flex items-start justify-between gap-3">
-              <h3 className="font-extrabold">{item.name}</h3>
+              <h3 className="font-bold">{item.name}</h3>
               <span className={`tag shrink-0 ${STATE[item.state].className}`}>{STATE[item.state].label}</span>
             </div>
             <p className="mt-2 text-sm font-medium text-muted">{item.detail}</p>

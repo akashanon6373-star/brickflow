@@ -26,7 +26,7 @@ export function PromptBox() {
           go(prompt);
         }}
       >
-        <label htmlFor="hero-prompt" className="flex items-center gap-2 border-b-[2.4px] border-ink bg-cream px-4 py-2 text-sm font-extrabold">
+        <label htmlFor="hero-prompt" className="flex items-center gap-2 border-b border-rule bg-cream px-4 py-2 text-sm font-bold">
           Ask the builder
           <span className="font-semibold text-muted">What should your program do?</span>
         </label>
@@ -38,7 +38,7 @@ export function PromptBox() {
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
             placeholder={EXAMPLE_PROMPTS[0]}
-            className="min-h-[3.2rem] flex-1 resize-none bg-transparent px-1 text-[1.05rem] font-semibold outline-none placeholder:text-[#9a9a9a]"
+            className="min-h-[3.2rem] flex-1 resize-none bg-transparent px-1 text-[1.05rem] font-semibold outline-none placeholder:text-[#5f6b8f]"
           />
           <button type="submit" className="btn btn-primary" disabled={!prompt.trim()}>
             Build it →

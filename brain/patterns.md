@@ -30,10 +30,15 @@ Don't: write to a database or move funds from inside the interpreter.
 
 ## UI styling
 When: any new page or component.
-How: use the classes in `src/app/globals.css` (`.card`, `.btn`, `.btn-primary`, `.pill`, `.tag`, `.field`, `.display`, `.h2`, `.eyebrow`, `.lede`, `.wrap`, `.dots`) plus Tailwind utilities for layout. Ink outline 2.4px, radius 14px, hard 4px shadow, amber accent.
+How: use the classes in `src/app/globals.css` (`.card`, `.btn`, `.btn-primary`, `.pill`, `.tag`, `.field`, `.display`, `.h2`, `.eyebrow`, `.lede`, `.wrap`, `.dots`) plus Tailwind utilities for layout. Dark theme: pale periwinkle (`--ink`) on navy (`--paper`), 1px `--rule` borders (`border-rule`), cut-corner buttons, mono uppercase labels (`.eyebrow`). Text on bright fills uses `--on-bright`.
 Don't: add new colours or shadow styles per page.
 
 ## Rendering bricks
 When: showing a program.
 How: `<Program ws={...} status={...} />` from `src/components/Bricks.tsx`. For static previews build the workspace with `previewWorkspace(spec)` (stable ids, safe on the server). Brick wording lives in `src/components/brickText.ts`.
 Don't: call `specToWorkspace` with random ids in a server component.
+
+## 3D scene
+When: changing the home backdrop.
+How: everything lives in `Immersive.tsx`; three.js is loaded with a dynamic import inside the effect, bricks are one InstancedMesh, and scroll progress drives both the build and the camera. Dispose everything in the cleanup.
+Don't: import three at module top level (it would land in every page bundle), or leave the loader up if WebGL fails.

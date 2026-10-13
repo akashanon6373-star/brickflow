@@ -54,7 +54,7 @@ function blankEvent(type: EventType): ProgramEvent {
 
 function NumberField({ label, value, onChange }: { label: string; value: number | undefined; onChange: (value: number) => void }) {
   return (
-    <label className="block text-xs font-extrabold uppercase tracking-wider text-muted">
+    <label className="block text-xs font-bold uppercase tracking-wider text-muted">
       {label}
       <input
         type="number"
@@ -69,7 +69,7 @@ function NumberField({ label, value, onChange }: { label: string; value: number 
 
 function TextField({ label, value, onChange }: { label: string; value: string | undefined; onChange: (value: string) => void }) {
   return (
-    <label className="block text-xs font-extrabold uppercase tracking-wider text-muted">
+    <label className="block text-xs font-bold uppercase tracking-wider text-muted">
       {label}
       <input className="field mt-1 normal-case tracking-normal" value={value ?? ""} onChange={(event) => onChange(event.target.value)} />
     </label>
@@ -162,7 +162,7 @@ export function Builder() {
           <p className="eyebrow">Builder</p>
           <h1 className="h2 mt-1">Say it, see it, test it.</h1>
         </div>
-        <label className="text-xs font-extrabold uppercase tracking-wider text-muted">
+        <label className="text-xs font-bold uppercase tracking-wider text-muted">
           Start from a template
           <select
             className="field mt-1 normal-case tracking-normal"
@@ -190,7 +190,7 @@ export function Builder() {
           void build(prompt);
         }}
       >
-        <label htmlFor="build-prompt" className="flex items-center gap-2 border-b-[2.4px] border-ink bg-cream px-4 py-2 text-sm font-extrabold">
+        <label htmlFor="build-prompt" className="flex items-center gap-2 border-b border-rule bg-cream px-4 py-2 text-sm font-bold">
           Ask the builder
           <span className="font-semibold text-muted">Describe the program in one sentence.</span>
         </label>
@@ -202,7 +202,7 @@ export function Builder() {
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder={EXAMPLE_PROMPTS[2]}
-            className="min-h-[3.2rem] flex-1 resize-none bg-transparent px-1 text-[1.05rem] font-semibold outline-none placeholder:text-[#9a9a9a]"
+            className="min-h-[3.2rem] flex-1 resize-none bg-transparent px-1 text-[1.05rem] font-semibold outline-none placeholder:text-[#5f6b8f]"
           />
           <button type="submit" className="btn btn-primary" disabled={building || !prompt.trim()}>
             {building ? "Building…" : "Build it →"}
@@ -211,8 +211,8 @@ export function Builder() {
       </form>
 
       {problem && (
-        <div role="alert" className="mt-4 rounded-[11px] border-[2.4px] border-ink bg-[#ffd9d9] p-4">
-          <p className="font-extrabold">{problem}</p>
+        <div role="alert" className="mt-4 alert">
+          <p className="font-bold">{problem}</p>
           {rejected.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-sm font-medium">
               {rejected.slice(0, 6).map((issue, i) => (
@@ -225,8 +225,8 @@ export function Builder() {
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
         <section className="card min-w-0 overflow-hidden" aria-label="Program">
-          <div className="flex flex-wrap items-center gap-2 border-b-[2.4px] border-ink px-4 py-3">
-            <h2 className="mr-auto text-lg font-extrabold tracking-tight">{loaded.name}</h2>
+          <div className="flex flex-wrap items-center gap-2 border-b border-rule px-4 py-3">
+            <h2 className="mr-auto text-lg font-bold tracking-normal">{loaded.name}</h2>
             {loaded.source === "demo" && <span className="tag tag-demo">Demo planner · no AI model used</span>}
             {loaded.source === "ai" && <span className="tag tag-working">{loaded.repaired ? "Built by AI · repaired once" : "Built by AI"}</span>}
             {loaded.source === "template" && <span className="tag">Template</span>}
@@ -239,7 +239,7 @@ export function Builder() {
             <Program ws={workspace} status={status} />
           </div>
           {issues.length > 0 && (
-            <ul className="border-t-[2.4px] border-ink bg-cream px-5 py-3 text-sm font-bold">
+            <ul className="border-t border-rule bg-cream px-5 py-3 text-sm font-bold">
               {issues.map((issue, i) => (
                 <li key={i}>
                   {issue.severity === "error" ? "✕" : "!"} {issue.message}
@@ -250,7 +250,7 @@ export function Builder() {
         </section>
 
         <section id="test" className="card card-cream min-w-0 scroll-mt-40 p-5" aria-label="Test run">
-          <h2 className="text-lg font-extrabold tracking-tight">Test run</h2>
+          <h2 className="text-lg font-bold tracking-normal">Test run</h2>
           <p className="mt-1 text-sm font-medium text-muted">Fires a simulated event at your program. Nothing leaves this browser.</p>
 
           <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Event type">
@@ -296,7 +296,7 @@ export function Builder() {
             </button>
           </div>
 
-          <div className="mt-5 border-t-[2.4px] border-ink pt-4" aria-live="polite">
+          <div className="mt-5 border-t border-rule pt-4" aria-live="polite">
             {receipt ? (
               <ReceiptView receipt={receipt} />
             ) : (

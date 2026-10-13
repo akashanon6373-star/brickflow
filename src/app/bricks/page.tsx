@@ -30,7 +30,7 @@ export default function BricksPage() {
 
       <nav aria-label="Categories" className="mt-6 flex flex-wrap gap-2">
         {CATEGORIES.map((category) => (
-          <a key={category.id} href={`#${category.id}`} className="pill" style={{ background: `var(--cat-${category.id})` }}>
+          <a key={category.id} href={`#${category.id}`} className="pill" style={{ background: `var(--cat-${category.id})`, color: "var(--on-bright)" }}>
             {category.name}
           </a>
         ))}
@@ -40,7 +40,7 @@ export default function BricksPage() {
         const bricks = ALL_BRICKS.filter((brick) => brick.category === category.id);
         return (
           <section key={category.id} id={category.id} className="mt-12 scroll-mt-40">
-            <h2 className="text-3xl font-extrabold tracking-tight">
+            <h2 className="text-3xl font-bold tracking-normal">
               {category.name} <span className="text-muted">· {bricks.length}</span>
             </h2>
             <p className="mt-1 font-medium text-muted">{category.blurb}</p>
