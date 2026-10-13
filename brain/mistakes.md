@@ -27,5 +27,5 @@
 ## Dev server serves an old stylesheet
 - Problem: edits to `src/app/globals.css` do not show up in `next dev`, even after a restart.
 - Cause: stale Turbopack cache under `.next/dev` (seen 2026-10-13 after running `next build` while the dev server was up).
-- Fix: stop the dev server, delete `.next/dev`, start it again. Avoid running `next build` while `next dev` is running.
-- Status: Workaround
+- Fix: `experimental.turbopackFileSystemCacheForDev: false` in `next.config.ts`. If styles still look stale, stop the dev server, delete `.next/dev`, and start it again.
+- Status: Mitigated

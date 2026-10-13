@@ -51,25 +51,25 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.5 : 2));
 
       const scene = new THREE.Scene();
-      scene.fog = new THREE.Fog(0x0a1348, 42, 110);
+      scene.fog = new THREE.Fog(0x061033, 42, 110);
       const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
 
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2a6a, 1.9));
+      scene.add(new THREE.HemisphereLight(0xeaf2ff, 0x0b2a8a, 1.9));
       const sun = new THREE.DirectionalLight(0xffffff, 3);
       sun.position.set(8, 14, 6);
       scene.add(sun);
-      const core = new THREE.PointLight(0x8fa4ff, 90, 34);
+      const core = new THREE.PointLight(0x3d8bff, 140, 38);
       scene.add(core);
-      // Two coloured rim lights give the bricks a neon edge against the dark sky.
-      const rimCool = new THREE.PointLight(0x22d3ff, 900, 80);
+      // Two blue rim lights give the bricks an electric edge against the dark sky.
+      const rimCool = new THREE.PointLight(0x22b8ff, 900, 80);
       rimCool.position.set(-22, 10, -14);
-      const rimWarm = new THREE.PointLight(0xff3fa4, 700, 80);
+      const rimWarm = new THREE.PointLight(0x2f6bff, 800, 80);
       rimWarm.position.set(24, 4, 12);
       // A light that travels with the camera, so the side facing the viewer is never in shadow.
       const fill = new THREE.DirectionalLight(0xffffff, 1.6);
       scene.add(rimCool, rimWarm, fill);
 
-      const grid = new THREE.GridHelper(160, 160, 0x4f7dff, 0x1b2c6e);
+      const grid = new THREE.GridHelper(160, 160, 0x3d8bff, 0x12307a);
       grid.position.y = -0.62;
       scene.add(grid);
 
@@ -91,7 +91,7 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         starPositions.set([direction.x, direction.y, direction.z], i * 3);
       }
       const starGeometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-      const starMaterial = new THREE.PointsMaterial({ color: 0xdfe6ff, size: 0.32, sizeAttenuation: true, transparent: true, opacity: 0.9, fog: false });
+      const starMaterial = new THREE.PointsMaterial({ color: 0x8fc2ff, size: 0.34, sizeAttenuation: true, transparent: true, opacity: 0.9, fog: false });
       const stars = new THREE.Points(starGeometry, starMaterial);
       scene.add(stars);
 
@@ -129,6 +129,15 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
       const target = new THREE.Vector3();
       let progress = 0;
       let frame = 0;
+      // Where the mouse is, from -1 to 1 on each axis, and a smoothed copy the camera follows.
+      const pointer = { x: 0, y: 0 };
+      const look = { x: 0, y: 0 };
+      const onPointer = (event: PointerEvent) => {
+        if (event.pointerType !== "mouse") return;
+        pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
+      };
+      if (!reduceMotion) window.addEventListener("pointermove", onPointer);
       let first = true;
 
       const resize = () => {
@@ -165,12 +174,15 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         mesh.instanceMatrix.needsUpdate = true;
 
         const built = clamp01(progress * 1.3);
-        const orbit = progress * Math.PI * 1.5 + time * 0.04 + 0.6;
+        look.x += (pointer.x - look.x) * 0.05;
+        look.y += (pointer.y - look.y) * 0.05;
+        // The scene leans toward the mouse: the camera swings sideways and rises or dips a little.
+        const orbit = progress * Math.PI * 1.5 + time * 0.04 + 0.6 - look.x * 0.22;
         // Stays outside the cloud of loose bricks so none of them fills the screen.
         // A tall, narrow screen sees less to each side, so the camera backs away to keep everything in frame.
         const portrait = camera.aspect < 1 ? 1 + (1 - camera.aspect) * 1.1 : 1;
         const distance = (34 - 7 * Math.sin(progress * Math.PI)) * portrait;
-        camera.position.set(Math.cos(orbit) * distance, 6 + built * 8, Math.sin(orbit) * distance);
+        camera.position.set(Math.cos(orbit) * distance, 6 + built * 8 - look.y * 3, Math.sin(orbit) * distance);
         // In portrait the camera aims lower, which lifts the bricks into the upper part of the screen, clear of the text.
         target.set(0, 2 + built * LAYERS * BRICK_HEIGHT * 0.42 - (portrait - 1) * 11, 0);
         camera.lookAt(target);
@@ -189,6 +201,7 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
       cleanup = () => {
         cancelAnimationFrame(frame);
         window.removeEventListener("resize", resize);
+        window.removeEventListener("pointermove", onPointer);
         brick.dispose();
         body.dispose();
         studs.forEach((stud) => stud.dispose());

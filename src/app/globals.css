@@ -411,11 +411,11 @@ button.pill:hover {
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  /* Deep navy with a single electric-blue glow low behind the scene, like light on a horizon. */
   background:
-    radial-gradient(ellipse 60% 45% at 18% 12%, rgba(110, 72, 255, 0.8), transparent 72%),
-    radial-gradient(ellipse 55% 45% at 86% 22%, rgba(0, 170, 255, 0.6), transparent 72%),
-    radial-gradient(ellipse 70% 40% at 60% 100%, rgba(255, 50, 160, 0.5), transparent 72%),
-    linear-gradient(180deg, #070b2c 0%, #0c1550 48%, #050a24 100%);
+    radial-gradient(ellipse 55% 38% at 50% 58%, rgba(30, 120, 255, 0.55), transparent 72%),
+    radial-gradient(ellipse 90% 30% at 50% 100%, rgba(20, 90, 230, 0.35), transparent 75%),
+    linear-gradient(180deg, #05081c 0%, #070d2b 50%, #040716 100%);
 }
 
 /* Darkens only the bottom edge, behind the bottom bar. */
