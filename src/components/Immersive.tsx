@@ -236,9 +236,10 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         // A tall, narrow screen sees less to each side, so the camera backs away to keep everything in frame.
         const portrait = camera.aspect < 1 ? 1 + (1 - camera.aspect) * 1.1 : 1;
         const distance = (34 - 7 * Math.sin(progress * Math.PI)) * portrait;
-        camera.position.set(Math.cos(orbit) * distance, 6 + built * 8 - look.y * 3, Math.sin(orbit) * distance);
+        camera.position.set(Math.cos(orbit) * distance, 9.5 + built * 4.5 - look.y * 3, Math.sin(orbit) * distance);
         // In portrait the camera aims lower, which lifts the bricks into the upper part of the screen, clear of the text.
-        target.set(0, 2 + built * LAYERS * BRICK_HEIGHT * 0.42 - (portrait - 1) * 11, 0);
+        // Aim at the middle of the bricks: the loose cloud floats around y = 8.5 and the finished tower is centred near y = 8.
+        target.set(0, 8.5 - built * 0.45 - (portrait - 1) * 11, 0);
         camera.lookAt(target);
         fill.position.copy(camera.position);
         core.position.set(0, 1 + built * LAYERS * BRICK_HEIGHT * 0.6, 0);
