@@ -36,6 +36,7 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
     (async () => {
       const THREE = await import("three");
       const { mergeGeometries } = await import("three/addons/utils/BufferGeometryUtils.js");
+      const { Water } = await import("three/addons/objects/Water.js");
       if (disposed) return;
       setLoaded(40);
 
@@ -69,9 +70,62 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
       const fill = new THREE.DirectionalLight(0xffffff, 1.6);
       scene.add(rimCool, rimWarm, fill);
 
-      const grid = new THREE.GridHelper(160, 160, 0x3d8bff, 0x12307a);
-      grid.position.y = -0.62;
-      scene.add(grid);
+      // The floor is a sheet of water that mirrors the bricks. Its ripples come from a small tileable
+      // normal map built here from a few sine waves, so no image file has to be downloaded.
+      const NORMAL_SIZE = 256;
+      const waves = [
+        [1, 2, 0.5, 0.0],
+        [3, 1, 0.3, 1.3],
+        [2, 5, 0.22, 2.1],
+        [7, 3, 0.14, 0.7],
+        [5, 8, 0.1, 4.2],
+        [11, 6, 0.07, 3.3],
+      ];
+      const normalPixels = new Uint8Array(NORMAL_SIZE * NORMAL_SIZE * 4);
+      for (let y = 0; y < NORMAL_SIZE; y++) {
+        for (let x = 0; x < NORMAL_SIZE; x++) {
+          let dx = 0;
+          let dy = 0;
+          for (const [kx, ky, amplitude, phase] of waves) {
+            const slope = amplitude * Math.cos(2 * Math.PI * ((kx * x + ky * y) / NORMAL_SIZE) + phase);
+            dx += slope * kx;
+            dy += slope * ky;
+          }
+          const length = Math.hypot(dx * 0.35, dy * 0.35, 1);
+          const at = (y * NORMAL_SIZE + x) * 4;
+          normalPixels[at] = ((-dx * 0.35) / length) * 127 + 128;
+          normalPixels[at + 1] = ((-dy * 0.35) / length) * 127 + 128;
+          normalPixels[at + 2] = (1 / length) * 127 + 128;
+          normalPixels[at + 3] = 255;
+        }
+      }
+      const waterNormals = new THREE.DataTexture(normalPixels, NORMAL_SIZE, NORMAL_SIZE, THREE.RGBAFormat);
+      waterNormals.wrapS = waterNormals.wrapT = THREE.RepeatWrapping;
+      // Smooth sampling; without it the ripples break the reflection into blocks.
+      waterNormals.magFilter = THREE.LinearFilter;
+      waterNormals.minFilter = THREE.LinearMipmapLinearFilter;
+      waterNormals.generateMipmaps = true;
+      waterNormals.needsUpdate = true;
+
+      const waterGeometry = new THREE.PlaneGeometry(600, 600);
+      const water = new Water(waterGeometry, {
+        textureWidth: small ? 256 : 512,
+        textureHeight: small ? 256 : 512,
+        waterNormals,
+        sunDirection: sun.position.clone().normalize(),
+        sunColor: 0x5f8fd6,
+        waterColor: 0x03102e,
+        distortionScale: 1.6,
+        fog: true,
+      });
+      // Dark water: the mirrored bricks are dimmed until they read as soft shadows on the surface.
+      water.material.fragmentShader = water.material.fragmentShader.replace(
+        "vec3 albedo = mix(",
+        "reflectionSample *= 0.28; vec3 albedo = mix(",
+      );
+      water.rotation.x = -Math.PI / 2;
+      water.position.y = -0.62;
+      scene.add(water);
 
       // One 2×1 brick: a body with two studs, merged so every brick is a single instance.
       const body = new THREE.BoxGeometry(2, BRICK_HEIGHT, 1);
@@ -190,6 +244,7 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         core.position.set(0, 1 + built * LAYERS * BRICK_HEIGHT * 0.6, 0);
 
         stars.rotation.y = time * 0.006;
+        water.material.uniforms.time.value = time * 0.35;
         renderer.render(scene, camera);
         if (first) {
           first = false;
@@ -206,7 +261,9 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         body.dispose();
         studs.forEach((stud) => stud.dispose());
         material.dispose();
-        grid.dispose();
+        waterGeometry.dispose();
+        water.material.dispose();
+        waterNormals.dispose();
         starGeometry.dispose();
         starMaterial.dispose();
         renderer.dispose();

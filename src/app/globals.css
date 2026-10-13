@@ -457,8 +457,8 @@ button.pill:hover {
 /* The first chapter starts below the sticky header, so it is shorter by the header's height. */
 .chapter:first-of-type {
   min-height: calc(100svh - var(--header-h));
-  /* Equal space above and below (the bottom bar takes about 56px), so the copy sits in the middle of the screen. */
-  padding-block: 32px 88px;
+  /* More space above than below, so the copy sits a little under the middle of the screen. */
+  padding-block: 104px 64px;
 }
 
 /* A soft dark halo behind the hero copy keeps it readable with bricks floating through it. */
