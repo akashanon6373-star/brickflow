@@ -529,9 +529,9 @@ button.pill:hover {
   padding: 12px 16px;
 }
 
-/* Keeps the footer clear of the fixed bottom bar on the home page. */
+/* The home page ends on its last chapter, which carries its own small print, so the site footer is not shown there. */
 body:has(.hud-bar) footer {
-  padding-bottom: 52px;
+  display: none;
 }
 
 /* ---------- Phones and tablets ---------- */

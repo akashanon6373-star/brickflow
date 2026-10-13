@@ -203,7 +203,7 @@ export default function Home() {
       </section>
 
       <section id="start" className="chapter text-center">
-        <div className="wrap flex flex-col items-center gap-6">
+        <div className="hero-copy wrap flex flex-col items-center gap-6">
           <p className="eyebrow">06 · Start</p>
           <h2 className="display">
             Your logic. <span className="pop">Your bricks.</span>
@@ -217,6 +217,9 @@ export default function Home() {
             </Link>
           </div>
         </div>
+        <p className="wrap absolute inset-x-0 bottom-[68px] text-[0.7rem] leading-relaxed text-muted">
+          Test runs use simulated events. Nothing here is financial advice. BrickFlow is not affiliated with the LEGO Group.
+        </p>
       </section>
     </>
   );
