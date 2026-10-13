@@ -136,18 +136,65 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
       const mesh = new THREE.InstancedMesh(brick, material, count);
       scene.add(mesh);
 
+      // A soft round dot, drawn once, so stars and sparkles are glowing points instead of hard squares.
+      const dot = document.createElement("canvas");
+      dot.width = dot.height = 64;
+      const pen = dot.getContext("2d")!;
+      const glow = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+      glow.addColorStop(0, "rgba(255,255,255,1)");
+      glow.addColorStop(0.25, "rgba(255,255,255,0.75)");
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      pen.fillStyle = glow;
+      pen.fillRect(0, 0, 64, 64);
+      const glowTexture = new THREE.CanvasTexture(dot);
+      const pointLook = { map: glowTexture, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true };
+
       // A slowly turning field of stars far behind everything.
-      const starPositions = new Float32Array(900 * 3);
+      const STAR_COUNT = 1600;
+      const starPositions = new Float32Array(STAR_COUNT * 3);
       let starSeed = 11;
       const starRandom = () => ((starSeed = (starSeed * 16807) % 2147483647) - 1) / 2147483646;
-      for (let i = 0; i < 900; i++) {
+      for (let i = 0; i < STAR_COUNT; i++) {
         const direction = new THREE.Vector3(starRandom() - 0.5, starRandom() * 0.7 + 0.02, starRandom() - 0.5).normalize().multiplyScalar(70 + starRandom() * 25);
         starPositions.set([direction.x, direction.y, direction.z], i * 3);
       }
       const starGeometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-      const starMaterial = new THREE.PointsMaterial({ color: 0x8fc2ff, size: 0.34, sizeAttenuation: true, transparent: true, opacity: 0.9, fog: false });
+      const starMaterial = new THREE.PointsMaterial({ ...pointLook, color: 0xa9d0ff, size: 0.7, opacity: 0.95, fog: false });
       const stars = new THREE.Points(starGeometry, starMaterial);
       scene.add(stars);
+
+      // A few larger stars that slowly twinkle.
+      const brightPositions = new Float32Array(140 * 3);
+      for (let i = 0; i < 140; i++) {
+        const direction = new THREE.Vector3(starRandom() - 0.5, starRandom() * 0.6 + 0.05, starRandom() - 0.5).normalize().multiplyScalar(68);
+        brightPositions.set([direction.x, direction.y, direction.z], i * 3);
+      }
+      const brightGeometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(brightPositions, 3));
+      const brightMaterial = new THREE.PointsMaterial({ ...pointLook, color: 0xffffff, size: 1.9, fog: false });
+      const brightStars = new THREE.Points(brightGeometry, brightMaterial);
+      scene.add(brightStars);
+
+      // Sparkles that drift up from the water around the bricks.
+      const SPARKLES = 320;
+      const sparklePositions = new Float32Array(SPARKLES * 3);
+      const sparkleSpeeds = new Float32Array(SPARKLES);
+      for (let i = 0; i < SPARKLES; i++) {
+        sparklePositions.set([(starRandom() - 0.5) * 70, starRandom() * 22, (starRandom() - 0.5) * 70], i * 3);
+        sparkleSpeeds[i] = 0.25 + starRandom() * 0.9;
+      }
+      const sparkleAttribute = new THREE.BufferAttribute(sparklePositions, 3);
+      const sparkleGeometry = new THREE.BufferGeometry().setAttribute("position", sparkleAttribute);
+      const sparkleMaterial = new THREE.PointsMaterial({ ...pointLook, color: 0x66b6ff, size: 0.42, opacity: 0.9 });
+      const sparkles = new THREE.Points(sparkleGeometry, sparkleMaterial);
+      scene.add(sparkles);
+
+      // Now and then a shooting star crosses the sky.
+      const streakGeometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
+      const streakMaterial = new THREE.LineBasicMaterial({ color: 0xdcecff, transparent: true, opacity: 0, fog: false, blending: THREE.AdditiveBlending });
+      const streak = new THREE.Line(streakGeometry, streakMaterial);
+      streak.frustumCulled = false;
+      scene.add(streak);
+      const shot = { start: new THREE.Vector3(), travel: new THREE.Vector3(), began: -100, next: 2.5 };
 
       const radius = (PER_LAYER * 2.06) / (2 * Math.PI);
       const home: { position: import("three").Vector3; rotation: import("three").Quaternion }[] = [];
@@ -183,6 +230,7 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
       const target = new THREE.Vector3();
       let progress = 0;
       let frame = 0;
+      let previousTime = 0;
       // Where the mouse is, from -1 to 1 on each axis, and a smoothed copy the camera follows.
       const pointer = { x: 0, y: 0 };
       const look = { x: 0, y: 0 };
@@ -245,6 +293,38 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         core.position.set(0, 1 + built * LAYERS * BRICK_HEIGHT * 0.6, 0);
 
         stars.rotation.y = time * 0.006;
+        brightStars.rotation.y = time * 0.006;
+        brightMaterial.opacity = 0.6 + 0.4 * Math.sin(time * 1.6);
+
+        const delta = Math.min(0.05, time - previousTime);
+        previousTime = time;
+        for (let i = 0; i < SPARKLES; i++) {
+          const y = sparklePositions[i * 3 + 1] + sparkleSpeeds[i] * delta;
+          sparklePositions[i * 3 + 1] = y > 22 ? 0 : y;
+        }
+        sparkleAttribute.needsUpdate = true;
+        sparkleMaterial.opacity = 0.7 + 0.25 * Math.sin(time * 2.3);
+
+        if (time > shot.next) {
+          // Starts high on one side of the sky and falls across it.
+          const side = Math.random() * Math.PI * 2;
+          shot.start.set(Math.cos(side) * 55, 30 + Math.random() * 16, Math.sin(side) * 55);
+          shot.travel.set(-Math.sin(side) * 34, -9 - Math.random() * 6, Math.cos(side) * 34);
+          shot.began = time;
+          shot.next = time + 4 + Math.random() * 5;
+        }
+        const flight = (time - shot.began) / 0.9;
+        if (flight >= 0 && flight <= 1) {
+          const points = streakGeometry.attributes.position as import("three").BufferAttribute;
+          const head = shot.start.clone().addScaledVector(shot.travel, flight);
+          const tail = shot.start.clone().addScaledVector(shot.travel, Math.max(0, flight - 0.22));
+          points.setXYZ(0, head.x, head.y, head.z);
+          points.setXYZ(1, tail.x, tail.y, tail.z);
+          points.needsUpdate = true;
+          streakMaterial.opacity = Math.sin(flight * Math.PI);
+        } else {
+          streakMaterial.opacity = 0;
+        }
         water.material.uniforms.time.value = time * 0.35;
         renderer.render(scene, camera);
         if (first) {
@@ -267,6 +347,13 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
         waterNormals.dispose();
         starGeometry.dispose();
         starMaterial.dispose();
+        brightGeometry.dispose();
+        brightMaterial.dispose();
+        sparkleGeometry.dispose();
+        sparkleMaterial.dispose();
+        streakGeometry.dispose();
+        streakMaterial.dispose();
+        glowTexture.dispose();
         renderer.dispose();
       };
       if (disposed) cleanup();

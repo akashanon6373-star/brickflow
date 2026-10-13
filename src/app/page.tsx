@@ -114,7 +114,7 @@ export default function Home() {
       </section>
 
       <section id="say" className="chapter">
-        <div className="wrap flex flex-col items-center gap-6 text-center">
+        <div className="hero-copy wrap flex flex-col items-center gap-6 text-center">
           <p className="eyebrow">01 · Say it</p>
           <h2 className="h2 max-w-2xl">One sentence becomes a program</h2>
           <p className="lede max-w-xl">Only registered bricks are used, and every program is validated before you see it.</p>

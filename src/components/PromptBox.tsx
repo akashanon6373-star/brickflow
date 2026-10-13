@@ -49,7 +49,7 @@ export function PromptBox() {
       <p className="eyebrow mt-5">Try one</p>
       <div className="mt-2 flex flex-col items-start gap-2">
         {EXAMPLE_PROMPTS.map((example) => (
-          <button key={example} type="button" className="pill text-left hover:bg-cream" onClick={() => go(example)}>
+          <button key={example} type="button" className="pill text-left" onClick={() => go(example)}>
             {example}
           </button>
         ))}

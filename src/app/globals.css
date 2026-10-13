@@ -2,12 +2,12 @@
 
 :root {
   /* Dark "control room" theme: pale periwinkle on deep navy, hairline rules, cut corners. */
-  --ink: #eaeeff;
+  --ink: #ffffff;
   --paper: #020a18;
   --cream: #081226;
   --amber: #cdd6ff;
   --lime: #5fe38d;
-  --muted: #a9b3d9;
+  --muted: #c2cbee;
   --rule: rgba(205, 214, 255, 0.2);
   --rule-strong: rgba(205, 214, 255, 0.45);
   /* Text and outlines on top of bright fills (buttons, bricks, tags). */
@@ -122,7 +122,7 @@ body {
 /* ---------- Surfaces ---------- */
 
 .card {
-  background: rgba(8, 18, 38, 0.82);
+  background: rgba(5, 11, 28, 0.92);
   border: var(--line) solid var(--rule);
   backdrop-filter: blur(10px);
 }
@@ -202,8 +202,18 @@ button.pill {
   font-size: 0.86rem;
 }
 
+/* Example prompts sit straight on the 3D scene, so they get a solid dark plate and a text shadow. */
+button.pill {
+  color: #ffffff;
+  font-weight: 600;
+  background: rgba(3, 7, 23, 0.88);
+  border-color: var(--rule-strong);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+}
+
 button.pill:hover {
-  background: rgba(205, 214, 255, 0.14);
+  background: rgba(24, 40, 92, 0.95);
 }
 
 .tag {
