@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { Mascot } from "./Mascot";
 
+const TOKEN_ADDRESS = "0xc7975188c971fb4fdb56863c9d2e04c6d83e8269";
+const TOKEN_URL = `https://montramarkets.xyz/token/${TOKEN_ADDRESS}`;
+const X_URL = "https://x.com/BRICKS_65/";
+
 const COLUMNS = [
   {
     title: "Build",
@@ -22,7 +26,7 @@ const COLUMNS = [
 export function SiteFooter() {
   return (
     <footer className="relative z-[1] mt-20 border-t border-rule bg-cream">
-      <div className="wrap grid gap-10 py-12 md:grid-cols-[1.6fr_1fr_1fr]">
+      <div className="wrap grid gap-10 py-12 md:grid-cols-[1.6fr_1.2fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-2 font-bold tracking-[0.08em]">
             <Mascot size={30} />
@@ -33,6 +37,26 @@ export function SiteFooter() {
             and demo data is always labelled. Agents can only propose transfers; a person signs. Nothing here is financial
             advice.
           </p>
+        </div>
+        <div>
+          <p className="eyebrow">BRICKFLOW token · Elysium</p>
+          <p className="mt-3 text-xs font-bold uppercase tracking-wider text-muted">Contract address</p>
+          <a
+            href={TOKEN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mono mt-1 block break-all text-xs leading-relaxed hover:underline"
+          >
+            {TOKEN_ADDRESS}
+          </a>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-bold">
+            <a href={TOKEN_URL} target="_blank" rel="noopener noreferrer" className="hover:underline">
+              View on Montra
+            </a>
+            <a href={X_URL} target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Follow on X
+            </a>
+          </div>
         </div>
         {COLUMNS.map((column) => (
           <div key={column.title}>
