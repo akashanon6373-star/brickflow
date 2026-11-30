@@ -3,6 +3,7 @@ import { Program } from "@/components/Bricks";
 import { previewWorkspace } from "@/components/brickText";
 import { LiveDemo } from "@/components/LiveDemo";
 import { PromptBox } from "@/components/PromptBox";
+import { TokenPromo } from "@/components/TokenPromo";
 import { TemplateCard } from "@/components/TemplateCard";
 import { ALL_BRICKS } from "@/engine/registry";
 import type { BlockSpec } from "@/engine/spec";
@@ -80,7 +81,7 @@ export default function Home() {
   return (
     <>
       <section id="build" className="chapter text-center">
-        <div className="hero-copy wrap flex flex-col items-center gap-4 sm:gap-6">
+        <div className="hero-copy wrap flex flex-col items-center gap-3 sm:gap-6">
           <p className="eyebrow">Visual crypto automation · Solana + Elysium</p>
           <h1 className="display max-w-3xl">
             We build crypto logic <span className="pop">brick by brick</span>
@@ -97,6 +98,7 @@ export default function Home() {
               Pick a template
             </Link>
           </div>
+          <TokenPromo />
         </div>
       </section>
 

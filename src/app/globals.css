@@ -705,6 +705,26 @@ body:has(.hud-bar) footer {
   }
 }
 
+@media (max-width: 639px) and (max-height: 740px) {
+  .chapter:first-of-type {
+    justify-content: flex-start;
+    padding-block: 64px 48px;
+  }
+
+  .chapter:first-of-type .hero-copy {
+    gap: 0.5rem;
+  }
+
+  .chapter:first-of-type .display {
+    font-size: clamp(1.65rem, 7.5vw, 1.9rem);
+  }
+
+  .chapter:first-of-type .lede {
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+}
+
 .bob {
   animation: bob 3.6s ease-in-out infinite;
 }

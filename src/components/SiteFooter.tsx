@@ -1,9 +1,6 @@
 import Link from "next/link";
+import { TOKEN_ADDRESS, TOKEN_URL, X_URL } from "@/lib/token";
 import { Mascot } from "./Mascot";
-
-const TOKEN_ADDRESS = "0xc7975188c971fb4fdb56863c9d2e04c6d83e8269";
-const TOKEN_URL = `https://montramarkets.xyz/token/${TOKEN_ADDRESS}`;
-const X_URL = "https://x.com/BRICKS_65/";
 
 const COLUMNS = [
   {
