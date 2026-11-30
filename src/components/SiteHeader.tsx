@@ -3,6 +3,7 @@ import { Mascot } from "./Mascot";
 
 const LINKS = [
   { href: "/build", label: "Build" },
+  { href: "/launch", label: "Launch" },
   { href: "/templates", label: "Templates" },
   { href: "/bricks", label: "Bricks" },
   { href: "/settings", label: "Settings" },

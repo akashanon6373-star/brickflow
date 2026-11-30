@@ -7,6 +7,7 @@ import { getMarket } from "./market";
 import { getSolanaConfig } from "./solana/config";
 import { memoryNonceStore, type NonceStore } from "./solana/intent";
 import { outboundWebhooks, webhooksLive } from "./webhooks";
+import { getElysiumConfig } from "./elysium/config";
 
 /** The live services used by server-side runs. Each one falls back to a labelled demo when it is not configured. */
 export function serverServices(): RunnerServices {
@@ -42,6 +43,7 @@ export function integrationStatus(): Integration[] {
   const solana = getSolanaConfig();
   const solanaReady = !solana.locked && solana.intentSecret !== undefined;
   const mainnet = solana.cluster === "mainnet-beta";
+  const elysium = getElysiumConfig();
 
   return [
     {
@@ -104,6 +106,15 @@ export function integrationStatus(): Integration[] {
           ? "Set TX_INTENT_SECRET (at least 32 characters) to enable transactions."
           : `${mainnet ? "MAINNET (real funds)" : solana.cluster}. Limit ${solana.maxTxSol} SOL per transfer.`,
       settings: ["SOLANA_CLUSTER", "SOLANA_RPC_URL", "SOLANA_ALLOW_MAINNET", "SOLANA_MAX_TX_SOL", "TX_INTENT_SECRET"],
+    },
+    {
+      id: "elysium",
+      name: "Elysium EVM network",
+      state: elysium.locked ? "not-configured" : "working",
+      detail: elysium.locked
+        ? elysium.locked
+        : `Elysium mainnet chain ${elysium.chainId} is enabled. Deployment cap: ${elysium.maxDeployNative} native coins.`,
+      settings: ["ELYSIUM_RPC_URL", "ELYSIUM_CHAIN_ID", "ELYSIUM_BLOCK_EXPLORER", "ELYSIUM_ALLOW_MAINNET", "ELYSIUM_MAX_DEPLOY_NATIVE", "TX_INTENT_SECRET"],
     },
     {
       id: "swaps",
