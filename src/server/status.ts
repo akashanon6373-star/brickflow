@@ -109,11 +109,11 @@ export function integrationStatus(): Integration[] {
     },
     {
       id: "elysium",
-      name: "Elysium EVM network",
+      name: "Elysium · Montra launches",
       state: elysium.locked ? "not-configured" : "working",
       detail: elysium.locked
         ? elysium.locked
-        : `Elysium mainnet chain ${elysium.chainId} is enabled. Deployment cap: ${elysium.maxDeployNative} native coins.`,
+        : `Montra token launches on Elysium chain ${elysium.chainId} using HYPE. Deployment cap: ${elysium.maxDeployNative} HYPE.`,
       settings: ["ELYSIUM_RPC_URL", "ELYSIUM_CHAIN_ID", "ELYSIUM_BLOCK_EXPLORER", "ELYSIUM_ALLOW_MAINNET", "ELYSIUM_MAX_DEPLOY_NATIVE", "TX_INTENT_SECRET"],
     },
     {

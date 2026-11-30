@@ -1,7 +1,7 @@
 "use client";
 
-import { Transaction } from "@solana/web3.js";
-import { useCallback, useState, type FormEvent } from "react";
+import { Keypair, Transaction } from "@solana/web3.js";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 
 declare global {
   interface Window {
@@ -23,26 +23,42 @@ interface Prepared {
   simulation: { ok: boolean; error: string | null; logs: string[]; unitsConsumed: number | null };
 }
 
+function toBase64(bytes: Uint8Array) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
 export function SolanaLaunch() {
   const [payer, setPayer] = useState("");
   const [name, setName] = useState("");
   const [symbol, setSymbol] = useState("");
-  const [decimals, setDecimals] = useState(6);
-  const [supply, setSupply] = useState("");
-  const [uri, setUri] = useState("");
+  const [metadataUri, setMetadataUri] = useState("");
   const [description, setDescription] = useState("");
   const [website, setWebsite] = useState("");
   const [twitter, setTwitter] = useState("");
   const [telegram, setTelegram] = useState("");
   const [logo, setLogo] = useState("");
+  const [selectedLogo, setSelectedLogo] = useState<File | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
-  const [fixedSupply, setFixedSupply] = useState(true);
-  const [noFreeze, setNoFreeze] = useState(true);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [signature, setSignature] = useState("");
   const [verified, setVerified] = useState<Record<string, unknown> | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const mintKey = useRef<Keypair | null>(null);
+
+  const clearMintKey = () => {
+    mintKey.current?.secretKey.fill(0);
+    mintKey.current = null;
+  };
+
+  const invalidateMetadata = () => {
+    clearMintKey();
+    setMetadataUri("");
+    setLogo("");
+    setPrepared((current) => signature ? current : null);
+  };
 
   const connect = useCallback(async () => {
     setProblem("");
@@ -53,24 +69,38 @@ export function SolanaLaunch() {
     try {
       const result = await window.solana.connect();
       setPayer(result.publicKey.toString());
+      clearMintKey();
+      setPrepared(null);
+      setSignature("");
+      setVerified(null);
     } catch (cause) {
       setProblem(cause instanceof Error ? cause.message : "Wallet connection was cancelled.");
     }
   }, []);
 
-  const uploadLogo = async (file: File | undefined) => {
-    if (!file) return;
+  const uploadLogo = async () => {
+    if (!selectedLogo) return;
     setProblem("");
     setLogoUploading(true);
+    setMetadataUri("");
+    setLogo("");
     try {
       const form = new FormData();
-      form.set("logo", file);
-      const response = await fetch("/api/upload/logo", { method: "POST", body: form });
+      form.set("logo", selectedLogo);
+      form.set("name", name);
+      form.set("symbol", symbol);
+      form.set("description", description);
+      form.set("website", website);
+      form.set("twitter", twitter);
+      form.set("telegram", telegram);
+      const response = await fetch("/api/solana/metadata", { method: "POST", body: form });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not upload the logo.");
-      setLogo(data.url);
+      if (!response.ok) throw new Error(data.error ?? "Could not upload Pump.fun metadata.");
+      setMetadataUri(data.metadataUri);
+      setLogo(data.imageUri || "");
+      setSelectedLogo(null);
     } catch (cause) {
-      setProblem(cause instanceof Error ? cause.message : "Could not upload the logo.");
+      setProblem(cause instanceof Error ? cause.message : "Could not upload Pump.fun metadata.");
     } finally {
       setLogoUploading(false);
     }
@@ -79,6 +109,10 @@ export function SolanaLaunch() {
   const prepare = async (event: FormEvent) => {
     event.preventDefault();
     setProblem("");
+    if (signature && verified?.verified !== true) {
+      setProblem("Check the pending transaction before preparing another launch.");
+      return;
+    }
     setVerified(null);
     setSignature("");
     setPrepared(null);
@@ -86,37 +120,51 @@ export function SolanaLaunch() {
       setProblem("Connect a Solana wallet first.");
       return;
     }
+    if (!metadataUri) {
+      setProblem("Upload your final logo and metadata to Pump.fun before preparing the launch.");
+      return;
+    }
     setBusy(true);
     try {
+      clearMintKey();
+      const mint = Keypair.generate();
+      mintKey.current = mint;
       const response = await fetch("/api/solana/prepare", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ kind: "launch", payer, name, symbol, uri, decimals, supply, fixedSupply, noFreeze }),
+        body: JSON.stringify({ kind: "launch", payer, mint: mint.publicKey.toBase58(), name, symbol, uri: metadataUri }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not prepare the launch.");
+      if (!response.ok) throw new Error(data.error ?? "Could not prepare the Pump.fun launch.");
       setPrepared(data);
     } catch (cause) {
-      setProblem(cause instanceof Error ? cause.message : "Could not prepare the launch.");
+      clearMintKey();
+      setProblem(cause instanceof Error ? cause.message : "Could not prepare the Pump.fun launch.");
     } finally {
       setBusy(false);
     }
   };
 
   const signAndDeploy = async () => {
-    if (!prepared?.transaction || !prepared.intent || !window.solana) return;
+    if (!prepared?.transaction || !prepared.intent || !window.solana || !mintKey.current) {
+      setProblem("Prepare the launch again to restore its local mint key.");
+      return;
+    }
     setProblem("");
     setBusy(true);
     try {
-      const transaction = Transaction.from(Buffer.from(prepared.transaction, "base64"));
+      const bytes = Uint8Array.from(atob(prepared.transaction), (character) => character.charCodeAt(0));
+      const transaction = Transaction.from(bytes);
+      transaction.partialSign(mintKey.current);
       const signed = await window.solana.signTransaction(transaction);
       const response = await fetch("/api/solana/submit", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ signedTransaction: signed.serialize().toString("base64"), intent: prepared.intent }),
+        body: JSON.stringify({ signedTransaction: toBase64(signed.serialize()), intent: prepared.intent }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "The launch was not accepted.");
+      clearMintKey();
       setSignature(data.signature);
     } catch (cause) {
       setProblem(cause instanceof Error ? cause.message : "The launch was not completed.");
@@ -138,6 +186,10 @@ export function SolanaLaunch() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not verify the launch.");
       setVerified(data);
+      if (data.state === "failed") {
+        setSignature("");
+        setPrepared(null);
+      }
     } catch (cause) {
       setProblem(cause instanceof Error ? cause.message : "Could not verify the launch.");
     } finally {
@@ -145,12 +197,17 @@ export function SolanaLaunch() {
     }
   };
 
+  const editSocial = (setter: (value: string) => void, value: string) => {
+    setter(value);
+    invalidateMetadata();
+  };
+
   return (
     <div className="card p-5">
-      <p className="eyebrow">Solana launch</p>
-      <h2 className="h2 mt-2 text-xl">Launch a Token-2022 coin</h2>
+      <p className="eyebrow">Solana launch · Pump.fun</p>
+      <h2 className="h2 mt-2 text-xl">Launch on Pump.fun</h2>
       <p className="lede mt-3 text-sm">
-        Configure the token, review every authority, sign in your wallet, then verify it on chain.
+        Upload your final coin details to Pump.fun, review the create transaction, then sign on Solana mainnet.
       </p>
       <button type="button" className="btn btn-sm mt-4" onClick={() => void connect()}>
         {payer ? `Connected ${payer.slice(0, 5)}…${payer.slice(-4)}` : "Connect Solana wallet"}
@@ -160,84 +217,90 @@ export function SolanaLaunch() {
         <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
           <label className="block text-xs font-bold uppercase tracking-wider text-muted">
             Coin name
-            <input className="field mt-1 normal-case tracking-normal" placeholder="Example Coin" value={name} onChange={(event) => setName(event.target.value)} required />
-          </label>
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Token logo
             <input
               className="field mt-1 normal-case tracking-normal"
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              onChange={(event) => void uploadLogo(event.target.files?.[0])}
+              placeholder="Example Coin"
+              value={name}
+              maxLength={32}
+              onChange={(event) => editSocial(setName, event.target.value)}
+              required
             />
           </label>
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+              Token logo (JPG, PNG or GIF)
+              <input
+                className="field mt-1 normal-case tracking-normal"
+                type="file"
+                accept="image/png,image/jpeg,image/gif"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    invalidateMetadata();
+                    setSelectedLogo(file);
+                  }
+                  event.target.value = "";
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-sm mt-2"
+              disabled={!selectedLogo || !name.trim() || !symbol || logoUploading}
+              onClick={() => void uploadLogo()}
+            >
+              {logoUploading ? "Uploading…" : metadataUri ? "Uploaded to Pump.fun" : "Upload logo & metadata"}
+            </button>
+            {selectedLogo && <p className="mt-1 truncate text-xs text-muted">{selectedLogo.name}</p>}
+          </div>
         </div>
         {(logo || logoUploading) && (
           <div className="flex items-center gap-3 rounded border border-rule p-3">
             {logo ? <img src={logo} alt="Uploaded token logo" className="h-16 w-16 rounded-full object-cover" /> : <div className="h-16 w-16 rounded-full border border-dashed border-rule" />}
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold">{logoUploading ? "Uploading logo…" : "Logo uploaded"}</p>
-              {logo && <p className="mono mt-1 max-w-[240px] truncate text-xs text-muted">{logo}</p>}
+              <p className="text-sm font-bold">{logoUploading ? "Uploading to Pump.fun…" : "Logo and metadata uploaded"}</p>
+              {metadataUri && <p className="mono mt-1 max-w-[240px] truncate text-xs text-muted">{metadataUri}</p>}
             </div>
-            {logo && (
-              <button type="button" className="btn btn-sm" onClick={() => setLogo("")}>
-                Remove
-              </button>
-            )}
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Symbol
-            <input className="field mt-1 normal-case tracking-normal" placeholder="COIN" value={symbol} onChange={(event) => setSymbol(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} required />
-          </label>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Decimals
-            <input className="field mt-1 normal-case tracking-normal" type="number" min={0} max={9} value={decimals} onChange={(event) => setDecimals(Number(event.target.value))} required />
-          </label>
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Whole-token supply
-            <input className="field mt-1 normal-case tracking-normal" type="text" inputMode="numeric" placeholder="1000000000" value={supply} onChange={(event) => setSupply(event.target.value)} required />
-          </label>
-        </div>
         <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-          Metadata link
-          <input className="field mt-1 normal-case tracking-normal" type="url" placeholder="https://example.com/token.json" value={uri} onChange={(event) => setUri(event.target.value)} />
+          Ticker
+          <input
+            className="field mt-1 normal-case tracking-normal"
+            placeholder="COIN"
+            value={symbol}
+            maxLength={13}
+            onChange={(event) => editSocial(setSymbol, event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+            required
+          />
         </label>
         <label className="block text-xs font-bold uppercase tracking-wider text-muted">
           Description
-          <textarea className="field mt-1 min-h-24 normal-case tracking-normal" placeholder="Tell holders what this coin is for." value={description} onChange={(event) => setDescription(event.target.value)} />
+          <textarea
+            className="field mt-1 min-h-24 normal-case tracking-normal"
+            placeholder="Tell holders what this coin is for."
+            value={description}
+            maxLength={1000}
+            onChange={(event) => editSocial(setDescription, event.target.value)}
+          />
         </label>
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="block text-xs font-bold uppercase tracking-wider text-muted">
             Website
-            <input className="field mt-1 normal-case tracking-normal" placeholder="https://" value={website} onChange={(event) => setWebsite(event.target.value)} />
+            <input className="field mt-1 normal-case tracking-normal" placeholder="https://" value={website} onChange={(event) => editSocial(setWebsite, event.target.value)} />
           </label>
           <label className="block text-xs font-bold uppercase tracking-wider text-muted">
             X / Twitter
-            <input className="field mt-1 normal-case tracking-normal" placeholder="@handle" value={twitter} onChange={(event) => setTwitter(event.target.value)} />
+            <input className="field mt-1 normal-case tracking-normal" placeholder="@handle" value={twitter} onChange={(event) => editSocial(setTwitter, event.target.value)} />
           </label>
           <label className="block text-xs font-bold uppercase tracking-wider text-muted">
             Telegram
-            <input className="field mt-1 normal-case tracking-normal" placeholder="t.me/community" value={telegram} onChange={(event) => setTelegram(event.target.value)} />
+            <input className="field mt-1 normal-case tracking-normal" placeholder="t.me/community" value={telegram} onChange={(event) => editSocial(setTelegram, event.target.value)} />
           </label>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="card p-3 text-sm font-bold">
-            <input type="checkbox" checked={fixedSupply} onChange={(event) => setFixedSupply(event.target.checked)} className="mr-2" />
-            Fixed supply
-            <span className="block text-xs font-normal text-muted">Remove mint authority after launch</span>
-          </label>
-          <label className="card p-3 text-sm font-bold">
-            <input type="checkbox" checked={noFreeze} onChange={(event) => setNoFreeze(event.target.checked)} className="mr-2" />
-            No freeze authority
-            <span className="block text-xs font-normal text-muted">Holders cannot have accounts frozen</span>
-          </label>
-        </div>
-        <button type="submit" className="btn btn-primary" disabled={busy || !payer}>
-          {busy ? "Working…" : "Prepare launch"}
+        <p className="text-xs text-muted">Pump.fun chooses the token supply and decimals. This launch does not make an initial buy.</p>
+        <button type="submit" className="btn btn-primary" disabled={busy || !payer || !metadataUri || Boolean(signature && verified?.verified !== true)}>
+          {busy ? "Working…" : "Prepare Pump.fun launch"}
         </button>
       </form>
 
@@ -257,7 +320,7 @@ export function SolanaLaunch() {
             {prepared.warnings.map((warning) => <li key={warning}>{warning}</li>)}
           </ul>
           <button type="button" className="btn btn-primary mt-4" disabled={busy || !prepared.transaction} onClick={() => void signAndDeploy()}>
-            {busy ? "Signing…" : "Sign & deploy"}
+            {busy ? "Signing…" : "Sign & create on Pump.fun"}
           </button>
         </div>
       )}
@@ -273,7 +336,12 @@ export function SolanaLaunch() {
       )}
 
       {verified && (
-        <pre className="mt-4 max-h-80 overflow-auto border border-rule p-4 text-xs">{JSON.stringify(verified, null, 2)}</pre>
+        <div className="mt-4 border border-rule p-4">
+          {typeof verified.launchUrl === "string" && (
+            <a className="btn btn-sm" href={verified.launchUrl} target="_blank" rel="noreferrer">Open Pump.fun coin</a>
+          )}
+          <pre className="mt-4 max-h-80 overflow-auto text-xs">{JSON.stringify(verified, null, 2)}</pre>
+        </div>
       )}
       {problem && <p role="alert" className="mt-4 alert">{problem}</p>}
     </div>

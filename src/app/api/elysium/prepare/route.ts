@@ -9,7 +9,13 @@ export const POST = route(async (request) => {
     owner: body.owner,
     name: body.name,
     symbol: body.symbol,
-    decimals: body.decimals,
+    description: body.description,
+    logo: body.logo,
+    metadataURI: body.metadataURI,
+    website: body.website,
+    twitter: body.twitter,
+    telegram: body.telegram,
+    configId: body.configId,
     supply: body.supply,
   });
 });

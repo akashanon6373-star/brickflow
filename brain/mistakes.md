@@ -24,6 +24,12 @@
 - Fix: keep RPC calls minimal; use a dedicated RPC provider or a funded test wallet for rehearsals.
 - Status: Open (environmental)
 
+## Invalid Elysium RPC URL crashed status checks
+- Problem: malformed `ELYSIUM_RPC_URL` values threw while computing integration status.
+- Fix: parse the URL defensively and report the HTTPS configuration requirement as a locked state.
+- Status: Resolved
+- Files: `src/server/elysium/config.ts`
+
 ## Dev server serves an old stylesheet
 - Problem: edits to `src/app/globals.css` do not show up in `next dev`, even after a restart.
 - Cause: stale Turbopack cache under `.next/dev` (seen 2026-10-13 after running `next build` while the dev server was up).

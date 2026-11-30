@@ -5,16 +5,12 @@ import { Transaction } from "@solana/web3.js";
 export const INTENT_TTL_MS = 60_000;
 
 export interface LaunchMeta {
+  platform: "pump.fun";
   payer: string;
   mint: string;
   name: string;
   symbol: string;
   uri: string;
-  decimals: number;
-  /** Raw supply in base units, as a decimal string. */
-  supply: string;
-  fixedSupply: boolean;
-  noFreeze: boolean;
 }
 
 export interface TransferMeta {

@@ -1,6 +1,9 @@
 import { createPublicClient, http } from "viem";
 import { env, fail } from "../http";
 
+export const MONTRA_RPC_URL = "https://rpc.montramarkets.xyz";
+export const MONTRA_CHAIN_ID = 99901;
+
 export interface ElysiumConfig {
   rpcUrl: string | undefined;
   chainId: number | undefined;
@@ -11,19 +14,28 @@ export interface ElysiumConfig {
 }
 
 export function getElysiumConfig(): ElysiumConfig {
-  const rpcUrl = env("ELYSIUM_RPC_URL");
+  const rpcUrl = env("ELYSIUM_RPC_URL") ?? MONTRA_RPC_URL;
   const chainIdText = env("ELYSIUM_CHAIN_ID");
-  const chainId = chainIdText ? Number(chainIdText) : undefined;
-  const blockExplorer = env("ELYSIUM_BLOCK_EXPLORER");
+  const chainId = chainIdText ? Number(chainIdText) : MONTRA_CHAIN_ID;
+  const blockExplorer = env("ELYSIUM_BLOCK_EXPLORER") ?? "https://montramarkets.xyz";
   const secret = env("TX_INTENT_SECRET");
   const cap = Number(env("ELYSIUM_MAX_DEPLOY_NATIVE") ?? 1);
 
   let locked: string | undefined;
-  if (!rpcUrl) locked = "Set ELYSIUM_RPC_URL to enable Elysium launches.";
-  else if (!chainIdText || !Number.isSafeInteger(chainId) || (chainId ?? 0) <= 0) {
-    locked = "Set ELYSIUM_CHAIN_ID to the Elysium mainnet chain ID.";
+  let validHttpsRpc = false;
+  if (rpcUrl) {
+    try {
+      validHttpsRpc = new URL(rpcUrl).protocol === "https:";
+    } catch {
+      validHttpsRpc = false;
+    }
+  }
+  if (!validHttpsRpc) {
+    locked = "ELYSIUM_RPC_URL must be an HTTPS Montra RPC endpoint.";
+  } else if (!Number.isSafeInteger(chainId) || chainId !== MONTRA_CHAIN_ID) {
+    locked = `Elysium launches require Montra chain ID ${MONTRA_CHAIN_ID}.`;
   } else if (env("ELYSIUM_ALLOW_MAINNET") !== "true") {
-    locked = "Elysium mainnet is locked. Set ELYSIUM_ALLOW_MAINNET=true after verifying the network.";
+    locked = "Elysium mainnet is locked. Set ELYSIUM_ALLOW_MAINNET=true to use real funds.";
   } else if (!secret || secret.length < 32) {
     locked = "Set TX_INTENT_SECRET to at least 32 characters.";
   } else if (!Number.isFinite(cap) || cap <= 0) {
@@ -50,8 +62,8 @@ export function getElysiumClient(config: ElysiumConfig = requireElysiumConfig())
   return createPublicClient({
     chain: {
       id: config.chainId!,
-      name: "Elysium",
-      nativeCurrency: { name: "Native Coin", symbol: "ELYS", decimals: 18 },
+      name: "Elysium (Montra)",
+      nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 },
       rpcUrls: { default: { http: [config.rpcUrl!] } },
     },
     transport: http(config.rpcUrl),

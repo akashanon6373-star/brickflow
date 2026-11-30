@@ -11,7 +11,7 @@ Built from `BrickFlow-PRD.pdf` (v1.0). This repo is a fresh build, not the origi
 - Backend: Next.js route handlers under `src/app/api`, logic in `src/server`.
 - Engine: `src/engine` — no Node or Next imports, runs in browser, server and tests.
 - DB: Supabase (Postgres + auth + RLS), schema in `supabase/schema.sql`.
-- Integrations: Solana web3.js + SPL Token-2022, Anthropic SDK (`claude-opus-5-5`), DexScreener.
+- Integrations: Solana web3.js + Pump.fun SDK, Montra on Elysium via viem, Anthropic SDK (`claude-opus-5-5`), DexScreener.
 - Tests: Vitest (`tests/`), 35 passing.
 
 ## Critical Patterns (must follow)
@@ -28,11 +28,11 @@ See `decisions.md`.
 See `mistakes.md`. Rate limits and the in-memory nonce store are per server instance.
 
 ## Current State
-- Working: engine, validator, interpreter, templates, import/export, all API routes, cloud runner, Solana prepare (simulated on devnet).
-- Not verified live: Solana submit and verify-launch (devnet faucet was rate limited on 2026-10-13); Supabase store; Claude path of the AI Builder (no key).
+- Working: engine, validator, interpreter, templates, import/export, cloud runner, Solana transfers, and platform-specific Pump.fun/Montra launch flows.
+- Not verified live: Pump.fun mainnet creation and verification; Montra metadata upload, launch-row reads and Elysium transaction confirmation; Supabase store; Claude path of the AI Builder (no key).
 - UI: dark immersive theme styled after hubtown.co.in (2026-10-13). Home is a scroll-driven three.js scene (`src/components/Immersive.tsx`): loose bricks build a tower as you scroll, with loader, viewport frame, chapter index and bottom bar. Pages: Home, /build, /templates, /bricks, /settings.
 - Seen in a browser: home (desktop and 375px), /build including a prompt and a test run. Not looked at: /templates, /bricks, /settings in the dark theme.
-- Not built: drag-and-snap editor, Launch page and wallet connection, Monitor, Explore, projects list, browser e2e tests.
+- Not built: drag-and-snap editor, Monitor, Explore, projects list, browser e2e tests.
 
 ## Roadmap Snapshot
 See `roadmap.md`.

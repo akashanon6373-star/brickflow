@@ -1,216 +1,154 @@
-import { createHmac, createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import solc from "solc";
-import { encodeDeployData, isAddress, getAddress, formatEther, isHash, type Hash } from "viem";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  TransactionNotFoundError,
+  TransactionReceiptNotFoundError,
+  encodeFunctionData,
+  formatEther,
+  getAddress,
+  isAddress,
+  isHash,
+  parseEventLogs,
+  stringToHex,
+  toHex,
+  zeroAddress,
+  zeroHash,
+  type Hash,
+} from "viem";
 import { fail } from "../http";
-import { getElysiumClient, requireElysiumConfig } from "./config";
 import { memoryNonceStore, type NonceStore } from "../solana/intent";
+import { getElysiumClient, MONTRA_CHAIN_ID, requireElysiumConfig } from "./config";
+import {
+  factoryAbi,
+  montraFactoryKey,
+  MONTRA_REGISTRY,
+  NATIVE_HYPE,
+  registryAbi,
+} from "./montra";
 
-export const ELYSIUM_INTENT_TTL_MS = 60_000;
+export const ELYSIUM_INTENT_TTL_MS = 15 * 60_000;
 
-const ERC20_SOURCE = `// SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
-
-contract BrickFlowERC20 {
-    string public name;
-    string public symbol;
-    uint8 public decimals;
-    uint256 public totalSupply;
-
-    mapping(address => uint256) public balanceOf;
-    mapping(address => mapping(address => uint256)) public allowance;
-
-    event Transfer(address indexed from, address indexed to, uint256 value);
-    event Approval(address indexed owner, address indexed spender, uint256 value);
-
-    constructor(string memory tokenName, string memory tokenSymbol, uint8 tokenDecimals, uint256 tokenSupply, address owner) {
-        name = tokenName;
-        symbol = tokenSymbol;
-        decimals = tokenDecimals;
-        totalSupply = tokenSupply;
-        balanceOf[owner] = tokenSupply;
-        emit Transfer(address(0), owner, tokenSupply);
-    }
-
-    function transfer(address to, uint256 value) external returns (bool) {
-        require(balanceOf[msg.sender] >= value, "balance");
-        balanceOf[msg.sender] -= value;
-        balanceOf[to] += value;
-        emit Transfer(msg.sender, to, value);
-        return true;
-    }
-
-    function approve(address spender, uint256 value) external returns (bool) {
-        allowance[msg.sender][spender] = value;
-        emit Approval(msg.sender, spender, value);
-        return true;
-    }
-
-    function transferFrom(address from, address to, uint256 value) external returns (bool) {
-        require(allowance[from][msg.sender] >= value, "allowance");
-        require(balanceOf[from] >= value, "balance");
-        allowance[from][msg.sender] -= value;
-        balanceOf[from] -= value;
-        balanceOf[to] += value;
-        emit Transfer(from, to, value);
-        return true;
-    }
-}`;
-
-export interface PreparedElysiumLaunch {
-  transaction: {
-    to: null;
-    from: `0x${string}`;
-    data: `0x${string}`;
-    chainId: number;
-  };
-  intent: string;
-  expiresInSeconds: number;
-  review: Record<string, string | number | boolean | null>;
-  warnings: string[];
-  estimatedNativeCost: string;
+interface MontraConfig {
+  moduleSetId: bigint;
+  quote: `0x${string}`;
+  totalFeePips: number;
+  enabled: boolean;
+  exists: boolean;
 }
 
-function compileBytecode(): `0x${string}` {
-  const input = {
-    language: "Solidity",
-    sources: { "BrickFlowERC20.sol": { content: ERC20_SOURCE } },
-    settings: {
-      optimizer: { enabled: true, runs: 200 },
-      outputSelection: { "*": { "*": ["evm.bytecode"] } },
-    },
-  };
-  const output = JSON.parse(solc.compile(JSON.stringify(input)));
-  const error = output.errors?.find((item: { severity: string }) => item.severity === "error");
-  if (error) fail(500, `Could not compile the Elysium token contract: ${error.formattedMessage}`);
-  const bytecode = output.contracts?.["BrickFlowERC20.sol"]?.BrickFlowERC20?.evm?.bytecode?.object;
-  if (!bytecode) fail(500, "Could not generate the Elysium token bytecode.");
-  return `0x${bytecode}`;
+async function getFactory() {
+  const config = requireElysiumConfig();
+  const client = getElysiumClient(config);
+  const chainId = await client.getChainId();
+  if (chainId !== MONTRA_CHAIN_ID) {
+    fail(503, `The Montra RPC reports chain ID ${chainId}, not ${MONTRA_CHAIN_ID}.`);
+  }
+  const factory = await client.readContract({
+    address: MONTRA_REGISTRY,
+    abi: registryAbi,
+    functionName: "get",
+    args: [stringToHex(montraFactoryKey, { size: 32 })],
+  });
+  if (factory === zeroAddress) fail(503, "The Montra registry has not published its launch factory.");
+  return { client, config, factory };
 }
 
-function seal(data: `0x${string}`, owner: `0x${string}`, name: string, symbol: string, cluster: number, secret: string) {
-  const payload = {
-    v: 1,
-    hash: createHash("sha256").update(Buffer.from(data.slice(2), "hex")).digest("hex"),
-    owner,
-    name,
-    symbol,
-    chainId: cluster,
-    nonce: randomBytes(16).toString("hex"),
-    exp: Date.now() + ELYSIUM_INTENT_TTL_MS,
+async function getLaunchConfig(factory: `0x${string}`, configId: number): Promise<MontraConfig> {
+  const client = getElysiumClient();
+  const row = await client.readContract({
+    address: factory,
+    abi: factoryAbi,
+    functionName: "getConfig",
+    args: [BigInt(configId)],
+  });
+  return {
+    moduleSetId: row.moduleSetId,
+    quote: row.quote,
+    totalFeePips: Number(row.totalFeePips),
+    enabled: row.enabled,
+    exists: row.exists,
   };
-  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const mac = createHmac("sha256", secret).update(Buffer.from(encoded)).digest().toString("base64url");
-  return `${encoded}.${mac}`;
 }
 
-export async function prepareElysiumLaunch(input: {
+export async function getMontraLaunchOptions() {
+  const { client, factory } = await getFactory();
+  const [count, launchFee, launchesEnabled] = await Promise.all([
+    client.readContract({ address: factory, abi: factoryAbi, functionName: "configCount" }),
+    client.readContract({ address: factory, abi: factoryAbi, functionName: "launchFee" }),
+    client.readContract({ address: factory, abi: factoryAbi, functionName: "launchEnabled" }),
+  ]);
+  if (count > 100n) fail(502, "The Montra launch menu returned an unexpected number of rows.");
+
+  const rows = await Promise.all(
+    Array.from({ length: Number(count) }, async (_, id) => {
+      const row = await getLaunchConfig(factory, id);
+      return row.enabled && row.exists && row.quote.toLowerCase() === NATIVE_HYPE
+        ? { id, feePercent: row.totalFeePips / 10_000, quote: "HYPE" }
+        : null;
+    }),
+  );
+  return {
+    chainId: MONTRA_CHAIN_ID,
+    launchEnabled: launchesEnabled,
+    launchFeeHype: formatEther(launchFee),
+    configs: rows.filter((row): row is NonNullable<typeof row> => row !== null),
+  };
+}
+
+interface ElysiumLaunchInput {
   owner: unknown;
   name: unknown;
   symbol: unknown;
-  decimals: unknown;
+  description: unknown;
+  logo: unknown;
+  metadataURI: unknown;
+  website: unknown;
+  twitter: unknown;
+  telegram: unknown;
+  configId: unknown;
   supply: unknown;
-}) {
-  const config = requireElysiumConfig();
-  if (typeof input.owner !== "string" || !isAddress(input.owner)) fail(400, '"owner" must be a valid EVM address.');
-  const owner = getAddress(input.owner);
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  const symbol = typeof input.symbol === "string" ? input.symbol.trim().toUpperCase() : "";
-  if (name.length < 1 || name.length > 64) fail(400, "The name must be 1 to 64 characters.");
-  if (!/^[A-Z0-9]{1,12}$/.test(symbol)) fail(400, "The symbol must be 1 to 12 letters or numbers.");
-  if (typeof input.decimals !== "number" || !Number.isInteger(input.decimals) || input.decimals < 0 || input.decimals > 18) {
-    fail(400, "Decimals must be a whole number from 0 to 18.");
-  }
-  if (typeof input.supply !== "string" || !/^[1-9]\d{0,75}$/.test(input.supply)) {
-    fail(400, "Supply must be a whole number of tokens above zero.");
-  }
-
-  const power = 10n ** BigInt(input.decimals);
-  const supplyUnits = BigInt(input.supply) * power;
-  if (supplyUnits > (1n << 256n) - 1n) fail(400, "That supply is too large for an ERC-20 uint256.");
-
-  const client = getElysiumClient(config);
-  const rpcChainId = await client.getChainId();
-  if (rpcChainId !== config.chainId) {
-    fail(503, `The RPC chain ID is ${rpcChainId}, not configured ELYSIUM_CHAIN_ID=${config.chainId}.`);
-  }
-
-  const bytecode = compileBytecode();
-  const data = encodeDeployData({
-    abi: [
-      {
-        type: "constructor",
-        inputs: [
-          { name: "tokenName", type: "string" },
-          { name: "tokenSymbol", type: "string" },
-          { name: "tokenDecimals", type: "uint8" },
-          { name: "tokenSupply", type: "uint256" },
-          { name: "owner", type: "address" },
-        ],
-      },
-    ],
-    bytecode,
-    args: [name, symbol, input.decimals, supplyUnits, owner],
-  });
-
-  let gas: bigint;
-  let balance: bigint;
-  try {
-    [gas, balance] = await Promise.all([
-      client.estimateGas({ account: owner, data }),
-      client.getBalance({ address: owner }),
-    ]);
-  } catch {
-    fail(502, "The Elysium RPC endpoint could not estimate this deployment.");
-  }
-  const gasPrice = await client.getGasPrice();
-  const estimatedWei = gas * gasPrice;
-  const estimatedNative = Number(formatEther(estimatedWei));
-  if (estimatedNative > config.maxDeployNative) {
-    fail(400, `The estimated deployment cost exceeds the server limit of ${config.maxDeployNative} native coins.`);
-  }
-  if (balance < estimatedWei) {
-    fail(400, `The wallet needs about ${estimatedNative} native coins for this deployment but has insufficient funds.`);
-  }
-
-  const intent = seal(data, owner, name, symbol, config.chainId!, config.intentSecret!);
-  return {
-    transaction: { to: null, from: owner, data, chainId: config.chainId },
-    intent,
-    expiresInSeconds: ELYSIUM_INTENT_TTL_MS / 1000,
-    estimatedNativeCost: String(estimatedNative),
-    review: {
-      network: "Elysium",
-      chainId: config.chainId!,
-      owner,
-      name,
-      symbol,
-      decimals: input.decimals,
-      supply: input.supply,
-      fixedSupply: true,
-    },
-    warnings: [
-      "This deploys a fixed-supply ERC-20 contract. The contract has no mint or burn functions.",
-      "Deployment is irreversible. Verify the contract name, supply and network before signing.",
-      "This is not legal, tax or investment advice.",
-    ],
-  } satisfies PreparedElysiumLaunch;
 }
 
 interface ElysiumIntentPayload {
   v: 1;
   hash: string;
   owner: `0x${string}`;
-  name: string;
-  symbol: string;
+  factory: `0x${string}`;
+  value: string;
   chainId: number;
+  tokenName: string;
+  tokenSymbol: string;
+  configId: number;
+  supply: string;
   nonce: string;
   exp: number;
+}
+
+function hashRequest(to: `0x${string}`, data: `0x${string}`, value: bigint, chainId: number) {
+  return createHash("sha256")
+    .update(JSON.stringify({ to: to.toLowerCase(), data, value: value.toString(), chainId }))
+    .digest("hex");
+}
+
+function seal(
+  payload: Omit<ElysiumIntentPayload, "v" | "nonce" | "exp">,
+  secret: string,
+) {
+  const encoded = Buffer.from(
+    JSON.stringify({
+      v: 1,
+      ...payload,
+      nonce: randomBytes(16).toString("hex"),
+      exp: Date.now() + ELYSIUM_INTENT_TTL_MS,
+    }),
+  ).toString("base64url");
+  const mac = createHmac("sha256", secret).update(encoded).digest().toString("base64url");
+  return `${encoded}.${mac}`;
 }
 
 export function openElysiumIntent(token: string, secret: string): ElysiumIntentPayload | null {
   const [encoded, mac, extra] = token.split(".");
   if (!encoded || !mac || extra !== undefined) return null;
-  const expected = createHmac("sha256", secret).update(Buffer.from(encoded)).digest();
+  const expected = createHmac("sha256", secret).update(encoded).digest();
   const given = Buffer.from(mac, "base64url");
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   try {
@@ -219,6 +157,149 @@ export function openElysiumIntent(token: string, secret: string): ElysiumIntentP
   } catch {
     return null;
   }
+}
+
+function requireText(value: unknown, field: string, maxLength: number): string {
+  if (typeof value !== "string" || value.trim().length < 1 || value.trim().length > maxLength) {
+    fail(400, `"${field}" must be 1 to ${maxLength} characters.`);
+  }
+  return value.trim();
+}
+
+function requireOptionalText(value: unknown, field: string, maxLength: number): string {
+  if (value === undefined || value === null || value === "") return "";
+  if (typeof value !== "string" || value.length > maxLength) fail(400, `"${field}" is too long.`);
+  return value.trim();
+}
+
+function requireMetadataUri(value: unknown, field: string): string {
+  const uri = requireText(value, field, 500);
+  if (!/^(https:\/\/|ipfs:\/\/)\S+$/.test(uri)) {
+    fail(400, `"${field}" must be a public https:// or ipfs:// URI.`);
+  }
+  return uri;
+}
+
+export async function prepareElysiumLaunch(input: ElysiumLaunchInput) {
+  const { client, config, factory } = await getFactory();
+  if (typeof input.owner !== "string" || !isAddress(input.owner)) fail(400, '"owner" must be a valid EVM address.');
+  const owner = getAddress(input.owner);
+  const name = requireText(input.name, "name", 32);
+  const symbol = requireText(input.symbol, "symbol", 10).toUpperCase();
+  if (!/^[A-Z0-9]{1,10}$/.test(symbol)) fail(400, "The symbol must be 1 to 10 letters or numbers.");
+  const description = requireOptionalText(input.description, "description", 500);
+  const logo = requireMetadataUri(input.logo, "logo");
+  const metadataURI = requireMetadataUri(input.metadataURI, "metadataURI");
+  const website = requireOptionalText(input.website, "website", 200);
+  const twitter = requireOptionalText(input.twitter, "twitter", 100);
+  const telegram = requireOptionalText(input.telegram, "telegram", 100);
+
+  if (typeof input.configId !== "number" || !Number.isSafeInteger(input.configId) || input.configId < 0) {
+    fail(400, '"configId" must be a valid Montra launch row.');
+  }
+  if (typeof input.supply !== "string" || !/^[1-9]\d{0,15}$/.test(input.supply)) {
+    fail(400, '"supply" must be a whole-token amount from 1 billion to 1 quadrillion.');
+  }
+  const wholeSupply = BigInt(input.supply);
+  if (wholeSupply < 1_000_000_000n || wholeSupply > 1_000_000_000_000_000n) {
+    fail(400, '"supply" must be from 1 billion to 1 quadrillion tokens.');
+  }
+
+  const [launchesEnabled, launchFee, row] = await Promise.all([
+    client.readContract({ address: factory, abi: factoryAbi, functionName: "launchEnabled" }),
+    client.readContract({ address: factory, abi: factoryAbi, functionName: "launchFee" }),
+    getLaunchConfig(factory, input.configId),
+  ]);
+  if (!launchesEnabled) fail(503, "Montra has temporarily paused launches.");
+  if (!row.enabled || !row.exists) fail(400, "That Montra launch row is no longer available.");
+  if (row.quote.toLowerCase() !== NATIVE_HYPE) fail(400, "Only HYPE-quoted Montra launch rows are supported.");
+
+  const supply = wholeSupply * 10n ** 18n;
+  const params = {
+    name,
+    symbol,
+    metadataURI,
+    profile: {
+      logo,
+      description,
+      socials: { telegram, twitter, discord: "", website, extra: "" },
+    },
+    configId: BigInt(input.configId),
+    supply,
+    salt: toHex(randomBytes(32)),
+    feeRecipients: [],
+    feeShares: [],
+    firstBuyAmount: 0n,
+    firstBuyMinOut: 0n,
+    permit: { deadline: 0n, v: 0, r: zeroHash, s: zeroHash },
+  };
+  const data = encodeFunctionData({
+    abi: factoryAbi,
+    functionName: "launch",
+    args: [params],
+  });
+  const value = launchFee;
+  let gas: bigint;
+  let gasPrice: bigint;
+  let balance: bigint;
+  try {
+    [gas, gasPrice, balance] = await Promise.all([
+      client.estimateGas({ account: owner, to: factory, data, value }),
+      client.getGasPrice(),
+      client.getBalance({ address: owner }),
+    ]);
+  } catch (cause) {
+    fail(502, `The Montra RPC could not estimate the launch: ${cause instanceof Error ? cause.message : String(cause)}`);
+  }
+  const estimatedWei = value + gas * gasPrice;
+  const estimatedNative = Number(formatEther(estimatedWei));
+  if (estimatedNative > config.maxDeployNative) {
+    fail(400, `The launch cost exceeds the configured cap of ${config.maxDeployNative} HYPE.`);
+  }
+  if (balance < estimatedWei) {
+    fail(400, `The wallet needs about ${estimatedNative} HYPE for this launch but has insufficient funds.`);
+  }
+
+  const intent = seal(
+    {
+      hash: hashRequest(factory, data, value, config.chainId!),
+      owner,
+      factory,
+      value: value.toString(),
+      chainId: config.chainId!,
+      tokenName: name,
+      tokenSymbol: symbol,
+      configId: input.configId,
+      supply: supply.toString(),
+    },
+    config.intentSecret!,
+  );
+  return {
+    transaction: { to: factory, from: owner, data, value: toHex(value), chainId: config.chainId },
+    intent,
+    expiresInSeconds: ELYSIUM_INTENT_TTL_MS / 1000,
+    estimatedNativeCost: String(estimatedNative),
+    review: {
+      platform: "Montra",
+      network: "Elysium",
+      chainId: config.chainId!,
+      owner,
+      name,
+      symbol,
+      supply: input.supply,
+      decimals: 18,
+      pair: "HYPE",
+      feeTier: `${row.totalFeePips / 10_000}%`,
+      firstBuy: "None",
+      launchFeeHype: formatEther(value),
+    },
+    warnings: [
+      "Montra creates the token and its Uniswap v4 pool, and locks the full supply as liquidity in one transaction.",
+      "The token has 18 decimals and its supply cannot be increased after launch.",
+      "Elysium transactions are irreversible. Check the name, metadata, HYPE fee tier and wallet before signing.",
+      "This is not legal, tax or investment advice.",
+    ],
+  };
 }
 
 const localElysiumNonces = memoryNonceStore();
@@ -238,30 +319,57 @@ export async function verifyElysiumLaunch(
   if (payload.chainId !== options.chainId) fail(400, "This launch was prepared for a different Elysium network.");
   if (payload.exp < now) fail(400, "The review expired. Prepare the launch again.");
 
-  const config = requireElysiumConfig();
-  const client = getElysiumClient(config);
+  const { client, factory } = await getFactory();
+  if (factory.toLowerCase() !== payload.factory.toLowerCase()) {
+    fail(400, "The Montra launch factory changed after this transaction was prepared.");
+  }
   let transaction;
+  try {
+    transaction = await client.getTransaction({ hash: txHash as Hash });
+  } catch (cause) {
+    if (cause instanceof TransactionNotFoundError) return { verified: false, state: "pending" as const };
+    fail(502, `The Montra RPC could not read the transaction: ${cause instanceof Error ? cause.message : String(cause)}`);
+  }
+  if (transaction.from.toLowerCase() !== payload.owner.toLowerCase()) fail(400, "The transaction sender is not the reviewed wallet.");
+  if (transaction.to?.toLowerCase() !== payload.factory.toLowerCase()) fail(400, "The transaction does not call Montra's launch factory.");
+  if (transaction.chainId !== payload.chainId) fail(400, "The transaction is on a different Elysium network.");
+  if (transaction.value.toString() !== payload.value) fail(400, "The transaction does not use the reviewed HYPE value.");
+  if (hashRequest(payload.factory, transaction.input, transaction.value, payload.chainId) !== payload.hash) {
+    fail(400, "The launch transaction is not the one that was reviewed.");
+  }
+
   let receipt;
   try {
-    [transaction, receipt] = await Promise.all([
-      client.getTransaction({ hash: txHash as Hash }),
-      client.getTransactionReceipt({ hash: txHash as Hash }),
-    ]);
-  } catch {
-    fail(404, "The transaction is pending or could not be found. Wait for confirmation and try again.");
+    receipt = await client.getTransactionReceipt({ hash: txHash as Hash });
+  } catch (cause) {
+    if (cause instanceof TransactionReceiptNotFoundError) return { verified: false, state: "pending" as const };
+    fail(502, `The Montra RPC could not read the launch receipt: ${cause instanceof Error ? cause.message : String(cause)}`);
   }
-  if (!receipt.status || receipt.status !== "success") fail(400, "The deployment transaction failed.");
-  if (transaction.from.toLowerCase() !== payload.owner.toLowerCase()) fail(400, "The transaction sender is not the reviewed owner.");
-  if (createHash("sha256").update(Buffer.from(transaction.input.slice(2), "hex")).digest("hex") !== payload.hash) {
-    fail(400, "The deployment data is not the one that was reviewed.");
+  if (receipt.status !== "success") fail(400, "The Montra launch transaction failed.");
+  const launched = parseEventLogs({
+    abi: factoryAbi,
+    eventName: "TokenLaunched",
+    logs: receipt.logs,
+    strict: false,
+  }).find((event) =>
+    event.address.toLowerCase() === payload.factory.toLowerCase()
+      && event.args.creator?.toLowerCase() === payload.owner.toLowerCase()
+      && event.args.configId === BigInt(payload.configId)
+      && event.args.supply === BigInt(payload.supply)
+      && event.args.quote?.toLowerCase() === NATIVE_HYPE,
+  );
+  if (!launched || !launched.args.token || launched.args.token === zeroAddress || !launched.args.poolId) {
+    fail(400, "The transaction receipt does not contain the reviewed Montra token launch.");
   }
-  if (!receipt.contractAddress) fail(400, "No contract address was created by this transaction.");
   if (!(await (options.nonces ?? localElysiumNonces).use(payload.nonce, payload.exp))) {
     fail(409, "This launch was already verified.");
   }
   return {
     verified: true,
-    contractAddress: receipt.contractAddress,
+    state: "confirmed" as const,
+    contractAddress: launched.args.token,
+    poolId: launched.args.poolId,
     transactionHash: txHash,
+    launchUrl: `https://montramarkets.xyz/token/${launched.args.token.toLowerCase()}`,
   };
 }

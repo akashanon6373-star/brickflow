@@ -9,6 +9,7 @@ import { signHook, verifyHookSignature } from "@/server/cloud/hooks";
 import { runDeployment, tick, type RunnerOptions } from "@/server/cloud/runner";
 import { memoryCloudStore, type Deployment } from "@/server/cloud/store";
 import { getSolanaConfig } from "@/server/solana/config";
+import { prepareLaunch } from "@/server/solana/tx";
 import { getElysiumConfig } from "@/server/elysium/config";
 import { INTENT_TTL_MS, memoryNonceStore, openIntent, sealIntent, verifySigned } from "@/server/solana/intent";
 import { integrationStatus } from "@/server/status";
@@ -98,26 +99,35 @@ describe("solana configuration", () => {
   });
 
   describe("elysium configuration", () => {
-    it("keeps Elysium locked until RPC, chain ID and mainnet approval are configured", () => {
+    it("defaults to Montra and keeps mainnet launches locked until explicitly enabled", () => {
       vi.stubEnv("ELYSIUM_RPC_URL", "");
       vi.stubEnv("ELYSIUM_CHAIN_ID", "");
       vi.stubEnv("ELYSIUM_ALLOW_MAINNET", "");
       vi.stubEnv("TX_INTENT_SECRET", "");
-      expect(getElysiumConfig().locked).toMatch(/ELYSIUM_RPC_URL/);
+      expect(getElysiumConfig()).toMatchObject({
+        rpcUrl: "https://rpc.montramarkets.xyz",
+        chainId: 99901,
+      });
+      expect(getElysiumConfig().locked).toMatch(/ELYSIUM_ALLOW_MAINNET/);
 
       vi.stubEnv("ELYSIUM_RPC_URL", "https://rpc.example");
       vi.stubEnv("ELYSIUM_CHAIN_ID", "12345");
-      expect(getElysiumConfig().locked).toMatch(/ELYSIUM_ALLOW_MAINNET/);
-
       vi.stubEnv("ELYSIUM_ALLOW_MAINNET", "true");
+      expect(getElysiumConfig().locked).toMatch(/chain ID 99901/);
+
+      vi.stubEnv("ELYSIUM_CHAIN_ID", "99901");
       expect(getElysiumConfig().locked).toMatch(/TX_INTENT_SECRET/);
 
       vi.stubEnv("TX_INTENT_SECRET", SECRET);
       expect(getElysiumConfig()).toMatchObject({
-        chainId: 12345,
+        chainId: 99901,
         locked: undefined,
         maxDeployNative: 1,
       });
+
+      vi.stubEnv("ELYSIUM_RPC_URL", "not a url");
+      expect(() => getElysiumConfig()).not.toThrow();
+      expect(getElysiumConfig().locked).toMatch(/HTTPS Montra RPC/);
     });
   });
 
@@ -131,6 +141,12 @@ describe("solana configuration", () => {
     expect(getSolanaConfig().intentSecret).toBeUndefined();
     vi.stubEnv("TX_INTENT_SECRET", SECRET);
     expect(getSolanaConfig().intentSecret).toBe(SECRET);
+  });
+
+  it("only enables Pump.fun token creation on explicitly configured mainnet", async () => {
+    vi.stubEnv("SOLANA_CLUSTER", "devnet");
+    await expect(prepareLaunch({ payer: "", mint: "", name: "", symbol: "", uri: "" }))
+      .rejects.toMatchObject({ status: 503, message: expect.stringMatching(/Pump.fun launches require.*mainnet-beta/) });
   });
 });
 

@@ -1,21 +1,5 @@
-import {
-  AuthorityType,
-  ExtensionType,
-  LENGTH_SIZE,
-  TOKEN_2022_PROGRAM_ID,
-  TYPE_SIZE,
-  createAssociatedTokenAccountInstruction,
-  createInitializeMetadataPointerInstruction,
-  createInitializeMintInstruction,
-  createMintToInstruction,
-  createSetAuthorityInstruction,
-  getAccount,
-  getAssociatedTokenAddressSync,
-  getMint,
-  getMintLen,
-  getTokenMetadata,
-} from "@solana/spl-token";
-import { createInitializeInstruction, pack, type TokenMetadata } from "@solana/spl-token-metadata";
+import { getMint, getTokenMetadata, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
+import { bondingCurvePda, PUMP_PROGRAM_ID, PUMP_SDK } from "@pump-fun/pump-sdk";
 import {
   Keypair,
   LAMPORTS_PER_SOL,
@@ -28,9 +12,7 @@ import {
 } from "@solana/web3.js";
 import { fail } from "../http";
 import { getConnection, getSolanaConfig, requireIntentSecret, type SolanaConfig } from "./config";
-import { INTENT_TTL_MS, openIntent, sealIntent, verifySigned, type IntentBody, type LaunchMeta, type NonceStore } from "./intent";
-
-const U64_MAX = (1n << 64n) - 1n;
+import { hashMessage, INTENT_TTL_MS, openIntent, sealIntent, verifySigned, type IntentBody, type LaunchMeta, type NonceStore } from "./intent";
 
 export interface Simulation {
   ok: boolean;
@@ -40,9 +22,7 @@ export interface Simulation {
 }
 
 export interface Prepared {
-  /** Base64 transaction for the wallet to sign. Null when the simulation failed. */
   transaction: string | null;
-  /** Sealed record of exactly what was reviewed. Null when the simulation failed. */
   intent: string | null;
   expiresInSeconds: number;
   simulation: Simulation;
@@ -81,11 +61,9 @@ async function finish(
   const [fee, balance, simulated] = await Promise.all([
     connection.getFeeForMessage(message, "confirmed"),
     connection.getBalance(payer, "confirmed"),
-    // The wallet has not signed yet, so signatures are not checked during simulation.
     connection.simulateTransaction(new VersionedTransaction(message), { sigVerify: false, commitment: "confirmed" }),
   ]);
-
-  const feeLamports = fee.value ?? 5000 * (signers.length + 1);
+  const feeLamports = fee.value ?? 5000 * transaction.signatures.length;
   const simulation: Simulation = {
     ok: simulated.value.err === null,
     error: simulated.value.err === null ? null : JSON.stringify(simulated.value.err),
@@ -98,7 +76,6 @@ async function finish(
   if (config.cluster === "mainnet-beta") warnings.unshift("This uses real SOL on mainnet and cannot be undone.");
 
   return {
-    // A transaction that fails simulation is never offered for signing.
     transaction: simulation.ok
       ? transaction.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64")
       : null,
@@ -117,7 +94,6 @@ export async function prepareTransfer(input: { from: unknown; to: unknown; sol: 
   const to = publicKey(input.to, "to");
   const amount = typeof input.sol === "number" ? input.sol : NaN;
   if (!Number.isFinite(amount) || amount <= 0) fail(400, '"sol" must be a number above zero.');
-  // SEC-4: the server cap applies no matter what limit the user chose.
   if (amount > config.maxTxSol) fail(400, `${amount} SOL is above the server limit of ${config.maxTxSol} SOL per transfer.`);
   if (from.equals(to)) fail(400, "The sender and the destination are the same wallet.");
   const lamports = Math.round(amount * LAMPORTS_PER_SOL);
@@ -144,117 +120,75 @@ export async function prepareTransfer(input: { from: unknown; to: unknown; sol: 
 
 export interface LaunchInput {
   payer: unknown;
+  mint: unknown;
   name: unknown;
   symbol: unknown;
-  uri?: unknown;
-  decimals?: unknown;
-  supply: unknown;
-  fixedSupply?: unknown;
-  noFreeze?: unknown;
+  uri: unknown;
 }
 
-/** SOL-2: a Token-2022 mint with on-chain name, symbol and optional metadata URI, owned by the connected wallet. */
+/** Builds the official Pump.fun create_v2 transaction for the connected wallet to sign. */
 export async function prepareLaunch(input: LaunchInput): Promise<Prepared> {
   const config = getSolanaConfig();
+  if (config.cluster !== "mainnet-beta") {
+    fail(503, "Pump.fun launches require SOLANA_CLUSTER=mainnet-beta. Unlock mainnet only after verifying your RPC and wallet.");
+  }
   const connection = await getConnection(config);
   const payer = publicKey(input.payer, "payer");
-
+  const mint = publicKey(input.mint, "mint");
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const symbol = typeof input.symbol === "string" ? input.symbol.trim() : "";
   const uri = typeof input.uri === "string" ? input.uri.trim() : "";
   if (name.length < 1 || name.length > 32) fail(400, "The name must be 1 to 32 characters.");
-  if (!/^[A-Za-z0-9]{1,10}$/.test(symbol)) fail(400, "The symbol must be 1 to 10 letters or numbers.");
-  if (uri && (!/^https:\/\/\S+$/.test(uri) || uri.length > 200)) fail(400, "The metadata link must be an https:// URL of at most 200 characters.");
-
-  const decimals = input.decimals === undefined ? 6 : input.decimals;
-  if (typeof decimals !== "number" || !Number.isInteger(decimals) || decimals < 0 || decimals > 9) {
-    fail(400, "Decimals must be a whole number from 0 to 9.");
+  if (!/^[A-Za-z0-9]{1,13}$/.test(symbol)) fail(400, "The Pump.fun ticker must be 1 to 13 letters or numbers.");
+  if (uri.length < 1 || uri.length > 200 || !/^(https:\/\/|ipfs:\/\/)\S+$/.test(uri)) {
+    fail(400, "Upload your Pump.fun metadata first; the metadata URI must be HTTPS or IPFS and at most 200 characters.");
   }
-  if (typeof input.supply !== "string" || !/^[1-9]\d{0,18}$/.test(input.supply)) {
-    fail(400, "Supply must be a whole number of tokens above zero, sent as text.");
-  }
-  const supply = BigInt(input.supply) * 10n ** BigInt(decimals);
-  if (supply > U64_MAX) fail(400, "That supply with those decimals is larger than Solana allows.");
-  const fixedSupply = input.fixedSupply !== false;
-  const noFreeze = input.noFreeze !== false;
+  if (mint.equals(payer)) fail(400, "The token mint must be a new wallet-generated key.");
+  const existingMint = await connection.getAccountInfo(mint, "confirmed");
+  if (existingMint) fail(400, "This mint already exists. Prepare again to generate a fresh mint.");
 
-  // The mint address is a fresh keypair that signs once to create the account and is then discarded.
-  // It never controls the token: every authority is the connected wallet (or nobody).
-  const mint = Keypair.generate();
-  const metadata: TokenMetadata = { mint: mint.publicKey, updateAuthority: payer, name, symbol, uri, additionalMetadata: [] };
-  const mintSpace = getMintLen([ExtensionType.MetadataPointer]);
-  const metadataSpace = TYPE_SIZE + LENGTH_SIZE + pack(metadata).length;
-  const rent = await connection.getMinimumBalanceForRentExemption(mintSpace + metadataSpace);
-  const account = getAssociatedTokenAddressSync(mint.publicKey, payer, false, TOKEN_2022_PROGRAM_ID);
-  const accountRent = await connection.getMinimumBalanceForRentExemption(165);
-
-  const instructions: TransactionInstruction[] = [
-    SystemProgram.createAccount({
-      fromPubkey: payer,
-      newAccountPubkey: mint.publicKey,
-      space: mintSpace,
-      lamports: rent,
-      programId: TOKEN_2022_PROGRAM_ID,
-    }),
-    createInitializeMetadataPointerInstruction(mint.publicKey, payer, mint.publicKey, TOKEN_2022_PROGRAM_ID),
-    createInitializeMintInstruction(mint.publicKey, decimals, payer, noFreeze ? null : payer, TOKEN_2022_PROGRAM_ID),
-    createInitializeInstruction({
-      programId: TOKEN_2022_PROGRAM_ID,
-      metadata: mint.publicKey,
-      updateAuthority: payer,
-      mint: mint.publicKey,
-      mintAuthority: payer,
-      name,
-      symbol,
-      uri,
-    }),
-    createAssociatedTokenAccountInstruction(payer, account, payer, mint.publicKey, TOKEN_2022_PROGRAM_ID),
-    createMintToInstruction(mint.publicKey, account, payer, supply, [], TOKEN_2022_PROGRAM_ID),
-  ];
-  if (fixedSupply) {
-    instructions.push(
-      createSetAuthorityInstruction(mint.publicKey, payer, AuthorityType.MintTokens, null, [], TOKEN_2022_PROGRAM_ID),
-    );
-  }
-
-  const warnings: string[] = [];
-  if (!fixedSupply) warnings.push("Supply is not fixed: this wallet can mint more tokens later.");
-  if (!noFreeze) warnings.push("This wallet will be able to freeze holders' token accounts.");
-  if (!uri) warnings.push("No metadata link: wallets and explorers will show the token without an image.");
-  warnings.push("Creating a token may be regulated where you live. Check your local laws; this is not legal advice.");
-
-  const meta: LaunchMeta = {
-    payer: payer.toBase58(),
-    mint: mint.publicKey.toBase58(),
+  const createInstruction = await PUMP_SDK.createV2Instruction({
+    mint,
     name,
     symbol,
     uri,
-    decimals,
-    supply: supply.toString(),
-    fixedSupply,
-    noFreeze,
+    creator: payer,
+    user: payer,
+    mayhemMode: false,
+    cashback: false,
+    holderReward: false,
+  });
+  const warnings = [
+    "Pump.fun sets the token supply, decimals and bonding-curve terms. This flow does not include an initial buy.",
+    "Your mint key signs locally in this browser; BrickFlow never receives its secret key.",
+    "Creating a token may be regulated where you live. Check your local laws; this is not legal advice.",
+  ];
+  const meta: LaunchMeta = {
+    platform: "pump.fun",
+    payer: payer.toBase58(),
+    mint: mint.toBase58(),
+    name,
+    symbol,
+    uri,
   };
   return finish(
     connection,
     config,
     payer,
-    instructions,
-    [mint],
+    [createInstruction],
+    [],
     { kind: "launch", meta },
     {
+      platform: "Pump.fun",
       name,
       symbol,
-      metadataUri: uri || null,
-      supply: input.supply,
-      decimals,
+      metadataUri: uri,
       mintAddress: meta.mint,
-      mintAuthority: fixedSupply ? "none (supply is fixed)" : meta.payer,
-      freezeAuthority: noFreeze ? "none" : meta.payer,
-      updateAuthority: meta.payer,
-      rentSol: sol(rent + accountRent),
+      tokenStandard: "Pump.fun Token-2022",
+      initialBuy: "None",
     },
     warnings,
-    rent + accountRent,
+    0,
   );
 }
 
@@ -274,7 +208,6 @@ export async function submitSigned(input: { signedTransaction: string; intent: s
   } catch (cause) {
     fail(502, `The network rejected the transaction: ${cause instanceof Error ? cause.message : String(cause)}`);
   }
-  // Sent is not done: the caller must poll the status until the chain confirms it.
   return { signature, kind: verified.payload.kind, status: "sent" as const };
 }
 
@@ -301,19 +234,15 @@ export interface Check {
   actual: string;
 }
 
-/**
- * SOL-4: after confirmation the launch is read back from the chain and compared with what was reviewed.
- * A launch is only "verified" when every check passes.
- */
+/** Confirms the Pump.fun mint metadata and bonding-curve account against the reviewed launch. */
 export async function verifyLaunch(input: { signature: string; intent: string }) {
   const config = getSolanaConfig();
   const connection = await getConnection(config);
   const payload = openIntent(input.intent, requireIntentSecret(config));
-  if (!payload || payload.kind !== "launch" || payload.cluster !== config.cluster) {
-    fail(400, "This launch was not prepared by this server on this network.");
+  if (!payload || payload.kind !== "launch" || payload.cluster !== config.cluster || payload.meta.platform !== "pump.fun") {
+    fail(400, "This Pump.fun launch was not prepared by this server on this network.");
   }
   const meta = payload.meta;
-
   const status = await signatureStatus(connection, input.signature);
   if (status.state === "failed") return { verified: false, state: status.state, error: status.error, checks: [] as Check[] };
   if (status.state !== "confirmed" && status.state !== "finalized") {
@@ -323,35 +252,45 @@ export async function verifyLaunch(input: { signature: string; intent: string })
   const checks: Check[] = [];
   const check = (name: string, expected: string, actual: string) => checks.push({ name, ok: expected === actual, expected, actual });
   const mintKey = new PublicKey(meta.mint);
-  const payer = new PublicKey(meta.payer);
-
   const transaction = await connection.getTransaction(input.signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
   const keys = transaction?.transaction.message.staticAccountKeys.map((key) => key.toBase58()) ?? [];
-  check("transaction creates this mint", "yes", keys.includes(meta.mint) && keys[0] === meta.payer ? "yes" : "no");
+  check(
+    "exact reviewed transaction",
+    payload.hash,
+    transaction ? hashMessage(transaction.transaction.message.serialize()) : "(not available)",
+  );
+  check("transaction includes reviewed mint and payer", "yes", keys.includes(meta.mint) && keys.includes(meta.payer) ? "yes" : "no");
+  check(
+    "transaction calls Pump.fun",
+    PUMP_PROGRAM_ID.toBase58(),
+    keys.includes(PUMP_PROGRAM_ID.toBase58()) ? PUMP_PROGRAM_ID.toBase58() : "not found",
+  );
 
   try {
     const mint = await getMint(connection, mintKey, "confirmed", TOKEN_2022_PROGRAM_ID);
-    check("supply", meta.supply, mint.supply.toString());
-    check("decimals", String(meta.decimals), String(mint.decimals));
-    check("mint authority", meta.fixedSupply ? "none" : meta.payer, mint.mintAuthority?.toBase58() ?? "none");
-    check("freeze authority", meta.noFreeze ? "none" : meta.payer, mint.freezeAuthority?.toBase58() ?? "none");
-
+    check("mint uses 6 decimals", "6", String(mint.decimals));
+    check("mint has supply", "above zero", mint.supply > 0n ? "above zero" : "zero");
     const metadata = await getTokenMetadata(connection, mintKey, "confirmed", TOKEN_2022_PROGRAM_ID);
     check("name", meta.name, metadata?.name ?? "(missing)");
     check("symbol", meta.symbol, metadata?.symbol ?? "(missing)");
     check("metadata link", meta.uri, metadata?.uri ?? "(missing)");
-
-    const holder = getAssociatedTokenAddressSync(mintKey, payer, false, TOKEN_2022_PROGRAM_ID);
-    const account = await getAccount(connection, holder, "confirmed", TOKEN_2022_PROGRAM_ID);
-    check("creator balance", meta.supply, account.amount.toString());
+    const curve = await connection.getAccountInfo(bondingCurvePda(mintKey), "confirmed");
+    check("Pump.fun bonding curve exists", PUMP_PROGRAM_ID.toBase58(), curve?.owner.toBase58() ?? "(missing)");
   } catch (cause) {
     check("mint can be read from the chain", "yes", `no (${cause instanceof Error ? cause.name : "error"})`);
   }
 
-  return { verified: checks.every((c) => c.ok), state: status.state, error: null, checks, mint: meta.mint };
+  return {
+    verified: checks.every((item) => item.ok),
+    state: status.state,
+    error: null,
+    checks,
+    mint: meta.mint,
+    launchUrl: `https://pump.fun/coin/${meta.mint}`,
+  };
 }
 
-/** SOL-7: test SOL is offered on test networks only and refused on mainnet. */
+/** Test SOL is offered on test networks only and refused on mainnet. */
 export async function airdrop(address: unknown) {
   const config = getSolanaConfig();
   if (config.cluster === "mainnet-beta") fail(400, "Airdrops are not available on mainnet.");

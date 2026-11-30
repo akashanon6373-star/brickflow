@@ -11,13 +11,10 @@ export const POST = route(async (request) => {
   if (body.kind === "launch") {
     return prepareLaunch({
       payer: body.payer,
+      mint: body.mint,
       name: body.name,
       symbol: body.symbol,
       uri: body.uri,
-      decimals: body.decimals,
-      supply: body.supply,
-      fixedSupply: body.fixedSupply,
-      noFreeze: body.noFreeze,
     });
   }
   fail(400, '"kind" must be "transfer" or "launch".');

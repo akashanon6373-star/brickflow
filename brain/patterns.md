@@ -28,6 +28,11 @@ When: a brick does something visible (post, alert, proposal).
 How: push an `Effect` onto the receipt; the caller (browser store or cloud runner) persists it.
 Don't: write to a database or move funds from inside the interpreter.
 
+## Token launch integrations
+When: preparing or verifying a token launch.
+How: upload metadata through the selected platform; build and simulate its official launch transaction server-side; seal the exact reviewed transaction; have the wallet sign it. For Pump.fun, generate and retain the mint keypair only in the browser and support only mainnet-beta. For Elysium, resolve Montra's live HYPE launch configuration and verify the submitted transaction and receipt.
+Don't: deploy a custom token contract, send browser-generated secrets to the server, or claim a launch succeeded before platform verification.
+
 ## UI styling
 When: any new page or component.
 How: use the classes in `src/app/globals.css` (`.card`, `.btn`, `.btn-primary`, `.pill`, `.tag`, `.field`, `.display`, `.h2`, `.eyebrow`, `.lede`, `.wrap`, `.dots`) plus Tailwind utilities for layout. Dark theme: pale periwinkle (`--ink`) on navy (`--paper`), 1px `--rule` borders (`border-rule`), cut-corner buttons, mono uppercase labels (`.eyebrow`). Text on bright fills uses `--on-bright`.
