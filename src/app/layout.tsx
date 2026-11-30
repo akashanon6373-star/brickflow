@@ -12,7 +12,7 @@ const code = JetBrains_Mono({ variable: "--font-code", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: { default: "BrickFlow — Build your crypto logic. Brick by brick.", template: "%s · BrickFlow" },
   description:
-    "Snap together event, logic, agent and action bricks to build crypto automations and AI agents on Solana. No code, no seed phrases.",
+    "Snap together event, logic, agent and action bricks to build crypto automations and AI agents on Solana and Elysium. No code, no seed phrases.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#020a18" };

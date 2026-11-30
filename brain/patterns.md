@@ -85,8 +85,9 @@ How: `resolveCluster(requested)` in `solana/config.ts` resolves an optional user
 through the same lock rules as the configured default (mainnet still needs
 `SOLANA_ALLOW_MAINNET=true`), then `getConnection` re-proves the RPC is that network via
 genesis hash. `prepareTransfer` and `airdrop` accept an optional `cluster`; `prepareLaunch`
-always resolves mainnet-beta because Pump.fun only deploys there. `availableLaunchClusters()`
-is exposed on `/api/solana/wallet` so the UI only offers unlocked networks.
+always resolves mainnet-beta because Pump.fun only deploys there. `/api/solana/wallet` reports
+the server's unlocked clusters for network-aware clients, while the public Pump.fun launch UI
+only displays mainnet-beta.
 Don't: add a devnet/testnet picker to a launch button — launches are chain-fixed; dev/test
 networks apply to transfers and airdrops.
 

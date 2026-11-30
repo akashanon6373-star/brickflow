@@ -29,8 +29,9 @@ export function SiteFooter() {
             BRICKFLOW
           </div>
           <p className="mt-3 max-w-md text-sm font-medium text-muted">
-            A visual studio for crypto automations and AI agents on Solana. Test runs use simulated events and demo data is
-            always labelled. Agents can only propose transfers; a person signs. Nothing here is financial advice.
+            A visual studio for crypto automations and AI agents across Solana and Elysium. Test runs use simulated events
+            and demo data is always labelled. Agents can only propose transfers; a person signs. Nothing here is financial
+            advice.
           </p>
         </div>
         {COLUMNS.map((column) => (

@@ -1,6 +1,6 @@
 # BrickFlow
 
-A visual, snap-together studio for building, testing and running crypto automations and AI agents on Solana.
+A visual, snap-together studio for building, testing and running crypto automations and AI agents across Solana and Elysium.
 This repository currently contains the **engine and backend**. The visual editor and pages are not built yet.
 
 ## What is here
@@ -15,6 +15,7 @@ This repository currently contains the **engine and backend**. The visual editor
 | AI Builder | `src/server/ai.ts` | Claude on the server, or a labelled demo planner without a key |
 | Market data, webhooks | `src/server/market.ts`, `webhooks.ts` | Demo/simulated unless configured |
 | Solana | `src/server/solana/` | Network lock, sealed intents, transfer and Token-2022 launch, on-chain verification |
+| Elysium | `src/server/elysium/` | Montra token launches with live HYPE configurations and on-chain verification |
 | Cloud runner | `src/server/cloud/` | Timer and volume triggers, signed inbound webhooks, approvals |
 | Database | `supabase/schema.sql` | Tables with row-level security |
 

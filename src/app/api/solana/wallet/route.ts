@@ -10,8 +10,7 @@ export const GET = route(async (request) => {
   const config = getSolanaConfig();
   const connection = await getConnection(config);
   try {
-    // `availableClusters` tells the launch UI which networks it may offer: devnet/testnet
-    // always, and mainnet-beta only once it is explicitly unlocked server-side.
+    // Report unlocked server clusters for clients that need network-aware transfer workflows.
     return {
       network: config.cluster,
       healthy: true,

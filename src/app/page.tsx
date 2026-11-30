@@ -81,7 +81,7 @@ export default function Home() {
     <>
       <section id="build" className="chapter text-center">
         <div className="hero-copy wrap flex flex-col items-center gap-4 sm:gap-6">
-          <p className="eyebrow">Visual crypto automation studio · Solana</p>
+          <p className="eyebrow">Visual crypto automation · Solana + Elysium</p>
           <h1 className="display max-w-3xl">
             We build crypto logic <span className="pop">brick by brick</span>
           </h1>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Keypair, Transaction } from "@solana/web3.js";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 
 declare global {
   interface Window {
@@ -46,19 +46,8 @@ export function SolanaLaunch() {
   const [verified, setVerified] = useState<Record<string, unknown> | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
-  const [availableNetworks, setAvailableNetworks] = useState<string[]>([]);
   const [creatorFee, setCreatorFee] = useState("");
   const mintKey = useRef<Keypair | null>(null);
-
-  // The server tells us which networks are unlocked, so the picker never offers a locked one.
-  useEffect(() => {
-    void fetch("/api/solana/wallet", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data.availableClusters)) setAvailableNetworks(data.availableClusters);
-      })
-      .catch(() => {});
-  }, []);
 
   const clearMintKey = () => {
     mintKey.current?.secretKey.fill(0);
@@ -347,17 +336,12 @@ export function SolanaLaunch() {
                 />
               </label>
               <div className="launch-label">
-                <span>Networks available on this server</span>
+                <span>Launch network</span>
                 <div className="launch-network-list">
-                  {(availableNetworks.length ? availableNetworks : ["devnet", "testnet"]).map((cluster) => (
-                    <span key={cluster} className={`launch-network-pill ${cluster === "mainnet-beta" ? "is-mainnet" : ""}`}>
-                      {cluster}
-                    </span>
-                  ))}
+                  <span className="launch-network-pill is-mainnet">mainnet-beta</span>
                 </div>
                 <span className="launch-hint">
-                  Test SOL transfers and airdrops can target devnet or testnet.
-                  Pump.fun token launches always deploy on mainnet-beta.
+                  Pump.fun token launches deploy on mainnet-beta.
                 </span>
               </div>
             </div>
