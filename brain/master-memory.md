@@ -11,8 +11,8 @@ Built from `BrickFlow-PRD.pdf` (v1.0). This repo is a fresh build, not the origi
 - Backend: Next.js route handlers under `src/app/api`, logic in `src/server`.
 - Engine: `src/engine` — no Node or Next imports, runs in browser, server and tests.
 - DB: Supabase (Postgres + auth + RLS), schema in `supabase/schema.sql`.
-- Integrations: Solana web3.js + Pump.fun SDK, Montra on Elysium via viem, Anthropic SDK (`claude-opus-5-5`), DexScreener.
-- Tests: Vitest (`tests/`), 35 passing.
+- Integrations: Solana web3.js + Pump.fun SDK, Montra on Elysium via viem, Groq (preferred) or Anthropic Claude, DexScreener.
+- Tests: Vitest (`tests/`), 38 passing.
 
 ## Critical Patterns (must follow)
 - Workspace edits are pure functions returning a new workspace (`src/engine/workspace.ts`).

@@ -60,7 +60,6 @@ export function Integrations() {
               <span className={`tag shrink-0 ${STATE[item.state].className}`}>{STATE[item.state].label}</span>
             </div>
             <p className="mt-2 text-sm font-medium text-muted">{item.detail}</p>
-            {item.settings.length > 0 && <p className="mono mt-3 text-[0.68rem] text-muted [overflow-wrap:anywhere]">{item.settings.join(" · ")}</p>}
           </li>
         ))}
       </ul>

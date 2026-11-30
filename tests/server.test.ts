@@ -256,6 +256,7 @@ describe("inbound webhooks", () => {
 
 describe("AI builder without a key", () => {
   it("uses the labelled demo planner and only produces valid programs", async () => {
+    vi.stubEnv("GROQ_API_KEY", "");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     for (const prompt of [
       "When a coin reaches 250 holders, create an agent that posts an update",
@@ -275,10 +276,11 @@ describe("AI builder without a key", () => {
 
 describe("integration status and webhooks", () => {
   it("reports demo and not-configured states honestly with no configuration", () => {
-    for (const name of ["ANTHROPIC_API_KEY", "MARKET_DATA_PROVIDER", "WEBHOOK_LIVE", "NEXT_PUBLIC_SUPABASE_URL", "TX_INTENT_SECRET", "ELYSIUM_RPC_URL", "ELYSIUM_CHAIN_ID", "ELYSIUM_ALLOW_MAINNET"]) {
+    for (const name of ["GROQ_API_KEY", "GROQ_MODEL", "ANTHROPIC_API_KEY", "MARKET_DATA_PROVIDER", "WEBHOOK_LIVE", "NEXT_PUBLIC_SUPABASE_URL", "TX_INTENT_SECRET", "ELYSIUM_RPC_URL", "ELYSIUM_CHAIN_ID", "ELYSIUM_ALLOW_MAINNET"]) {
       vi.stubEnv(name, "");
     }
-    const states = Object.fromEntries(integrationStatus().map((i) => [i.id, i.state]));
+    const integrations = integrationStatus();
+    const states = Object.fromEntries(integrations.map((i) => [i.id, i.state]));
     expect(states).toMatchObject({
       engine: "working",
       ai: "demo",
@@ -290,6 +292,19 @@ describe("integration status and webhooks", () => {
       elysium: "not-configured",
       swaps: "not-configured",
     });
+    expect(JSON.stringify(integrations)).not.toMatch(/(?:GROQ_API_KEY|ANTHROPIC_API_KEY|TX_INTENT_SECRET)/);
+  });
+
+  it("reports Groq as the active AI provider without exposing configuration keys", () => {
+    vi.stubEnv("GROQ_API_KEY", "gsk-test-secret");
+    vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-test-secret");
+    const integrations = integrationStatus();
+    const ai = integrations.find((integration) => integration.id === "ai");
+
+    expect(ai).toMatchObject({ state: "working", detail: expect.stringContaining("Groq") });
+    expect(JSON.stringify(integrations)).not.toContain("gsk-test-secret");
+    expect(JSON.stringify(integrations)).not.toContain("anthropic-test-secret");
+    expect(JSON.stringify(integrations)).not.toMatch(/(?:GROQ_API_KEY|ANTHROPIC_API_KEY|TX_INTENT_SECRET)/);
   });
 
   it("simulates webhooks by default and refuses hosts that are not allowlisted", async () => {

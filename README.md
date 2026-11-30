@@ -12,7 +12,7 @@ This repository currently contains the **engine and backend**. The visual editor
 | Validator | `src/engine/validate.ts` | Missing values, loose bricks, type checks, nesting, cycles |
 | Interpreter and receipts | `src/engine/interpreter.ts` | Step budget, timeout, cancel, bounded loops and waits |
 | Program specs, templates, projects | `src/engine/spec.ts`, `templates.ts`, `project.ts` | 7 templates; versioned JSON import/export |
-| AI Builder | `src/server/ai.ts` | Claude on the server, or a labelled demo planner without a key |
+| AI Builder | `src/server/ai.ts` | Groq (preferred), Anthropic Claude, or a labelled demo planner without a key |
 | Market data, webhooks | `src/server/market.ts`, `webhooks.ts` | Demo/simulated unless configured |
 | Solana | `src/server/solana/` | Network lock, sealed intents, transfer and Token-2022 launch, on-chain verification |
 | Elysium | `src/server/elysium/` | Montra token launches with live HYPE configurations and on-chain verification |
