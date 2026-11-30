@@ -11,7 +11,7 @@ const LINKS = [
 
 export function SiteHeader() {
   return (
-    <header className="site-header sticky top-0 z-40 border-b border-rule bg-[rgba(2,10,24,0.72)] backdrop-blur-md">
+    <header className="site-header sticky top-0 z-40 border-b border-rule bg-[rgba(2,10,24,0.58)] backdrop-blur-md">
       <div className="wrap flex items-center gap-4 pb-1 pt-3 md:pb-3">
         <Link href="/" className="flex items-center gap-2.5 text-[0.95rem] font-bold tracking-[0.28em]">
           <Mascot size={28} />

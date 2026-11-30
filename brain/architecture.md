@@ -19,6 +19,7 @@
 - `solana/tx.ts` — prepare transfers and Pump.fun `create_v2` launches (build + simulate), submit, status, verify-launch, airdrop, balance.
 - `elysium/launch.ts` — reads Montra's live HYPE launch rows, prepares a registry-resolved launch, and verifies the reviewed transaction and receipt.
 - Platform metadata routes upload token images and metadata to Pump.fun or Montra; browser-local Solana mint keys never leave the browser.
+- `components/Immersive.tsx` is mounted by the root layout as the persistent Three.js backdrop; home-only chapter navigation and HUD are route-gated.
 - `cloud/store.ts` — `CloudStore` interface + in-memory store; `cloud/supabase.ts` — Supabase store and nonce store.
 - `cloud/runner.ts` — `tick()` (timer ≥ 60 s, volume crossings on live data only) and `runDeployment()`.
 - `cloud/hooks.ts` — inbound webhook signature (`HMAC(secret, "timestamp.body")`).

@@ -75,8 +75,8 @@ How: `<Program ws={...} status={...} />` from `src/components/Bricks.tsx`. For s
 Don't: call `specToWorkspace` with random ids in a server component.
 
 ## 3D scene
-When: changing the home backdrop.
-How: everything lives in `Immersive.tsx`; three.js is loaded with a dynamic import inside the effect, bricks are one InstancedMesh, and scroll progress drives both the build and the camera. Dispose everything in the cleanup.
+When: changing the site backdrop.
+How: `Immersive.tsx` is mounted from the root layout; three.js is loaded with a dynamic import inside the effect, bricks are one InstancedMesh, and scroll progress drives both the build and the camera. Home-only navigation and overlays are hidden on other routes. Keep page surfaces translucent so the scene remains visible. Dispose everything in the cleanup.
 Don't: import three at module top level (it would land in every page bundle), or leave the loader up if WebGL fails.
 
 ## Cluster-aware tx flows

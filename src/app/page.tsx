@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Program } from "@/components/Bricks";
 import { previewWorkspace } from "@/components/brickText";
-import { Immersive, type Chapter } from "@/components/Immersive";
 import { LiveDemo } from "@/components/LiveDemo";
 import { PromptBox } from "@/components/PromptBox";
 import { TemplateCard } from "@/components/TemplateCard";
@@ -11,16 +10,6 @@ import { TEMPLATES } from "@/engine/templates";
 
 const msg = (template: string): BlockSpec => ({ type: "message", fields: { template } });
 const num = (value: number): BlockSpec => ({ type: "number", fields: { value } });
-
-const CHAPTERS: Chapter[] = [
-  { id: "build", label: "Build" },
-  { id: "say", label: "Say it" },
-  { id: "run", label: "See it run" },
-  { id: "templates", label: "Templates" },
-  { id: "bricks", label: "Bricks" },
-  { id: "rules", label: "Rules" },
-  { id: "start", label: "Start" },
-];
 
 const ABILITIES: { title: string; body: string; spec: BlockSpec[] }[] = [
   {
@@ -90,8 +79,6 @@ export default function Home() {
 
   return (
     <>
-      <Immersive chapters={CHAPTERS} />
-
       <section id="build" className="chapter text-center">
         <div className="hero-copy wrap flex flex-col items-center gap-4 sm:gap-6">
           <p className="eyebrow">Visual crypto automation studio · Solana</p>

@@ -4,7 +4,7 @@
   /* Dark "control room" theme: pale periwinkle on deep navy, hairline rules, cut corners. */
   --ink: #ffffff;
   --paper: #020a18;
-  --cream: #081226;
+  --cream: rgba(8, 18, 38, 0.78);
   --amber: #cdd6ff;
   --lime: #5fe38d;
   --muted: #c2cbee;
@@ -51,6 +51,16 @@ body {
   color: var(--ink);
   font-family: var(--font-display), system-ui, sans-serif;
   overflow-x: hidden;
+}
+
+.site-content {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+.bg-paper {
+  background-color: rgba(2, 10, 24, 0.68);
 }
 
 ::selection {
@@ -200,13 +210,13 @@ body {
 /* ---------- Surfaces ---------- */
 
 .card {
-  background: rgba(5, 11, 28, 0.92);
+  background: rgba(5, 11, 28, 0.72);
   border: var(--line) solid var(--rule);
   backdrop-filter: blur(10px);
 }
 
 .card-cream {
-  background: rgba(14, 26, 52, 0.86);
+  background: rgba(14, 26, 52, 0.68);
 }
 
 .btn {
@@ -628,12 +638,12 @@ body:has(.hud-bar) footer {
 @media (max-width: 1023px) {
   /* Blur over a live 3D canvas is costly on phones and tablets; a more solid panel reads just as well. */
   .card {
-    background: rgba(8, 18, 38, 0.93);
+    background: rgba(8, 18, 38, 0.78);
     backdrop-filter: none;
   }
 
   .card-cream {
-    background: rgba(14, 26, 52, 0.95);
+    background: rgba(14, 26, 52, 0.78);
   }
 }
 
@@ -728,7 +738,7 @@ body:has(.launch-page-shell) > footer {
 .launch-page-shell {
   min-height: 100%;
   padding-bottom: 56px;
-  background: var(--paper);
+  background: transparent;
   color: var(--ink);
 }
 
@@ -1001,7 +1011,7 @@ body:has(.launch-page-shell) > footer {
   border: 3px solid var(--rule-strong);
   border-radius: 8px;
   padding: clamp(20px, 4vw, 34px);
-  background: rgba(5, 11, 28, 0.98);
+  background: rgba(5, 11, 28, 0.82);
   box-shadow: 8px 8px 0 rgba(205, 214, 255, 0.42);
   color: var(--ink);
   backdrop-filter: none;

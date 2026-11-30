@@ -1,11 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 
-export interface Chapter {
+interface Chapter {
   id: string;
   label: string;
 }
+
+const CHAPTERS: Chapter[] = [
+  { id: "build", label: "Build" },
+  { id: "say", label: "Say it" },
+  { id: "run", label: "See it run" },
+  { id: "templates", label: "Templates" },
+  { id: "bricks", label: "Bricks" },
+  { id: "rules", label: "Rules" },
+  { id: "start", label: "Start" },
+];
 
 const BRICK_COLORS = [0xffb020, 0x8b6bff, 0x2fb4ff, 0xff4fa3, 0x34d97b, 0xff6f3c];
 const LAYERS = 12;
@@ -17,13 +28,15 @@ const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /**
- * The home page backdrop: loose 3D bricks that fly in and build a tower as the page scrolls,
- * plus the loading screen, the viewport frame, the chapter index and the bottom bar.
+ * The site backdrop: loose 3D bricks that fly in and build a tower as the page scrolls.
+ * The home route also shows the loading screen, viewport frame, chapter index and bottom bar.
  */
-export function Immersive({ chapters }: { chapters: Chapter[] }) {
+export function Immersive() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [loaded, setLoaded] = useState(0);
-  const [active, setActive] = useState(chapters[0]?.id);
+  const [active, setActive] = useState(CHAPTERS[0]?.id);
+  const pathname = usePathname();
+  const showHomeChrome = pathname === "/";
 
   useEffect(() => {
     const node = canvas.current;
@@ -368,60 +381,65 @@ export function Immersive({ chapters }: { chapters: Chapter[] }) {
 
   // Highlights the chapter that currently fills the middle of the screen.
   useEffect(() => {
+    if (!showHomeChrome) return;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) if (entry.isIntersecting) setActive(entry.target.id);
       },
       { rootMargin: "-45% 0px -45% 0px" },
     );
-    for (const chapter of chapters) {
+    for (const chapter of CHAPTERS) {
       const section = document.getElementById(chapter.id);
       if (section) observer.observe(section);
     }
     return () => observer.disconnect();
-  }, [chapters]);
+  }, [showHomeChrome]);
 
   const done = loaded >= 100;
-  const index = Math.max(0, chapters.findIndex((chapter) => chapter.id === active));
+  const index = Math.max(0, CHAPTERS.findIndex((chapter) => chapter.id === active));
 
   return (
     <>
       <div className="stage" aria-hidden="true">
         <canvas ref={canvas} />
       </div>
-      <div className="frame" aria-hidden="true" />
+      {showHomeChrome && (
+        <>
+          <div className="frame" aria-hidden="true" />
 
-      <div className="loader" data-done={done} aria-hidden={done} role="status">
-        <p className="eyebrow">{loaded}%</p>
-        <div className="loader-dots">
-          {Array.from({ length: LOADER_DOTS }, (_, i) => (
-            <span key={i} data-on={i < Math.round((loaded / 100) * LOADER_DOTS)} />
-          ))}
-        </div>
-        <p className="eyebrow">{done ? "Ready to explore" : "Loading bricks"}</p>
-      </div>
+          <div className="loader" data-done={done} aria-hidden={done} role="status">
+            <p className="eyebrow">{loaded}%</p>
+            <div className="loader-dots">
+              {Array.from({ length: LOADER_DOTS }, (_, i) => (
+                <span key={i} data-on={i < Math.round((loaded / 100) * LOADER_DOTS)} />
+              ))}
+            </div>
+            <p className="eyebrow">{done ? "Ready to explore" : "Loading bricks"}</p>
+          </div>
 
-      <nav aria-label="Chapters" className="fixed left-8 top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-3 min-[1480px]:flex">
-        {chapters.map((chapter) => (
-          <a
-            key={chapter.id}
-            href={`#${chapter.id}`}
-            aria-current={chapter.id === active ? "true" : undefined}
-            className={`eyebrow flex items-center gap-2 transition-colors hover:text-ink ${chapter.id === active ? "!text-ink" : ""}`}
-          >
-            <span className={`h-1.5 w-1.5 ${chapter.id === active ? "bg-ink" : "bg-transparent"}`} />
-            {chapter.label}
-          </a>
-        ))}
-      </nav>
+          <nav aria-label="Chapters" className="fixed left-8 top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-3 min-[1480px]:flex">
+            {CHAPTERS.map((chapter) => (
+              <a
+                key={chapter.id}
+                href={`#${chapter.id}`}
+                aria-current={chapter.id === active ? "true" : undefined}
+                className={`eyebrow flex items-center gap-2 transition-colors hover:text-ink ${chapter.id === active ? "!text-ink" : ""}`}
+              >
+                <span className={`h-1.5 w-1.5 ${chapter.id === active ? "bg-ink" : "bg-transparent"}`} />
+                {chapter.label}
+              </a>
+            ))}
+          </nav>
 
-      <div className="hud-bar eyebrow" aria-hidden="true">
-        <span className="hidden border-r border-rule sm:block">Test mode · simulated events</span>
-        <span className="mx-auto">{index < chapters.length - 1 ? "⋮ Scroll to explore" : "End of tour"}</span>
-        <span className="hidden border-l border-rule sm:block">
-          {String(index + 1).padStart(2, "0")} / {String(chapters.length).padStart(2, "0")}
-        </span>
-      </div>
+          <div className="hud-bar eyebrow" aria-hidden="true">
+            <span className="hidden border-r border-rule sm:block">Test mode · simulated events</span>
+            <span className="mx-auto">{index < CHAPTERS.length - 1 ? "⋮ Scroll to explore" : "End of tour"}</span>
+            <span className="hidden border-l border-rule sm:block">
+              {String(index + 1).padStart(2, "0")} / {String(CHAPTERS.length).padStart(2, "0")}
+            </span>
+          </div>
+        </>
+      )}
     </>
   );
 }

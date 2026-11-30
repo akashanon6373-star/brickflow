@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Immersive } from "@/components/Immersive";
 import { ScrambleFx } from "@/components/ScrambleFx";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -20,8 +21,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${code.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
+        <Immersive />
         <SiteHeader />
-        <main className="flex-1">{children}</main>
+        <main className="site-content flex-1">{children}</main>
         <SiteFooter />
         <ScrambleFx />
       </body>
