@@ -5,14 +5,26 @@ export const metadata: Metadata = { title: "Launch" };
 
 export default function LaunchPage() {
   return (
-    <div className="wrap py-10">
-      <p className="eyebrow">Coin launchpad</p>
-      <h1 className="h2 mt-1">Create. Review. Deploy.</h1>
-      <p className="lede mt-3 max-w-3xl">
-        Launch a coin on Solana or Elysium with a complete setup flow. Every deployment is prepared, reviewed, signed by
-        your wallet and checked back against the chain.
-      </p>
-      <div className="mt-8">
+    <div className="launch-page-shell">
+      <div className="launch-ticker">
+        <div className="launch-ticker-track" aria-hidden="true">
+          {[0, 1].map((copy) => (
+            <span className="launch-ticker-copy" key={copy}>
+              <span>Launch through official platforms</span><b>✦</b>
+              <span>Pump.fun on Solana</span><b>✦</b>
+              <span>Montra on Elysium</span><b>✦</b>
+              <span>Review before you sign</span><b>✦</b>
+            </span>
+          ))}
+        </div>
+        <span className="sr-only">Pump.fun on Solana. Montra on Elysium. Review every launch before signing.</span>
+      </div>
+      <section className="launch-container launch-intro">
+        <p className="eyebrow">Coin launchpad</p>
+        <h1 className="launch-display">Launch a coin</h1>
+        <p className="launch-subtitle">Name, symbol, image — then review and sign on your launch platform.</p>
+      </section>
+      <div className="launch-container launch-workspace">
         <Launchpad />
       </div>
     </div>

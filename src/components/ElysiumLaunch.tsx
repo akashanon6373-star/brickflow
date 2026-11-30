@@ -259,34 +259,42 @@ export function ElysiumLaunch() {
   };
 
   return (
-    <div className="card p-5">
-      <p className="eyebrow">Elysium launch · Montra</p>
-      <h2 className="h2 mt-2 text-xl">Launch on Montra</h2>
-      <p className="lede mt-3 text-sm">
-        Montra creates the fixed-supply token and HYPE pool. Your wallet signs the reviewed transaction.
-      </p>
-      <button type="button" className="btn btn-sm mt-4" onClick={() => void connect()}>
-        {owner ? `Connected ${owner.slice(0, 6)}…${owner.slice(-4)}` : "Connect EVM wallet"}
-      </button>
-      {loadProblem && <p role="alert" className="mt-4 alert">{loadProblem}</p>}
+    <div className="card launch-form-card">
+      <div className="launch-form-heading">
+        <div>
+          <p className="eyebrow">Elysium · Montra</p>
+          <h2 className="launch-section-title">Token details</h2>
+        </div>
+        <button type="button" className="btn btn-sm launch-connect" onClick={() => void connect()}>
+          {owner ? `Connected ${owner.slice(0, 6)}…${owner.slice(-4)}` : "Connect wallet"}
+        </button>
+      </div>
+      <p className="launch-form-copy">Montra creates the fixed-supply token and HYPE pool. Review the transaction before signing.</p>
+      {loadProblem && <p role="alert" className="alert launch-configuration-note">{loadProblem}</p>}
       {options && (
-        <p className="mt-3 text-xs text-muted">
+        <p className="launch-platform-meta">
           {options.launchEnabled
-            ? `Montra launch fee: ${options.launchFeeHype} HYPE. Launch fee tier depends on the selected row.`
+            ? `Montra launch fee: ${options.launchFeeHype} HYPE · Elysium chain ${options.chainId}`
             : "Montra has temporarily paused launches."}
         </p>
       )}
-      <form className="mt-6 grid gap-4" onSubmit={(event) => void prepare(event)}>
-        <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Coin name
-            <input className="field mt-1 normal-case tracking-normal" placeholder="Example Coin" value={name} maxLength={32} onChange={(event) => edit(setName, event.target.value)} required />
-          </label>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-              Token logo (max 2 MB)
+      <form className="launch-fields" onSubmit={(event) => void prepare(event)}>
+        <div className="launch-identity-grid">
+          <div className="launch-identity-fields">
+            <label className="launch-label">
+              Token name*
+              <input className="field mt-2" placeholder="e.g. Moon Cat" value={name} maxLength={32} onChange={(event) => edit(setName, event.target.value)} required />
+            </label>
+            <label className="launch-label">
+              Token symbol*
+              <input className="field mt-2" placeholder="e.g. MCAT" value={symbol} maxLength={10} onChange={(event) => edit(setSymbol, event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} required />
+            </label>
+          </div>
+          <div className="launch-logo-field">
+            <span className="launch-label">Token logo*</span>
+            <label className="launch-upload-dropzone">
               <input
-                className="field mt-1 normal-case tracking-normal"
+                className="launch-file-input"
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
                 onChange={(event) => {
@@ -298,15 +306,19 @@ export function ElysiumLaunch() {
                   event.target.value = "";
                 }}
               />
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4h14v-4" />
+              </svg>
+              <span>{selectedLogo?.name ?? (metadataURI ? "Logo uploaded to Montra" : "PNG, JPG, WEBP or GIF · max 2 MB")}</span>
+              <span className="launch-browse">Browse files</span>
             </label>
-            <button type="button" className="btn btn-sm mt-2" disabled={!selectedLogo || !name.trim() || !symbol || logoUploading} onClick={() => void uploadMetadata()}>
+            <button type="button" className="btn btn-sm launch-upload-button" disabled={!selectedLogo || !name.trim() || !symbol || logoUploading} onClick={() => void uploadMetadata()}>
               {logoUploading ? "Uploading…" : metadataURI ? "Uploaded to Montra" : "Upload logo & metadata"}
             </button>
-            {selectedLogo && <p className="mt-1 truncate text-xs text-muted">{selectedLogo.name}</p>}
           </div>
         </div>
         {(logo || logoUploading) && (
-          <div className="flex items-center gap-3 rounded border border-rule p-3">
+          <div className="launch-upload-result">
             {logo ? <img src={logo} alt="Uploaded token logo" className="h-16 w-16 rounded-full object-cover" /> : <div className="h-16 w-16 rounded-full border border-dashed border-rule" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold">{logoUploading ? "Uploading to Montra…" : "Logo and metadata uploaded"}</p>
@@ -314,44 +326,58 @@ export function ElysiumLaunch() {
             </div>
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Symbol
-            <input className="field mt-1 normal-case tracking-normal" placeholder="COIN" value={symbol} maxLength={10} onChange={(event) => edit(setSymbol, event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} required />
-          </label>
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Whole-token supply (1B–1Q)
-            <input className="field mt-1 normal-case tracking-normal" type="text" inputMode="numeric" placeholder="1000000000" value={supply} onChange={(event) => { setSupply(event.target.value); setPrepared((current) => txHash ? current : null); }} required />
-          </label>
-        </div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+        <label className="launch-label">
+          Whole-token supply (1B–1Q)
+          <input className="field mt-2" type="text" inputMode="numeric" placeholder="1000000000" value={supply} onChange={(event) => { setSupply(event.target.value); setPrepared((current) => txHash ? current : null); }} required />
+        </label>
+        <label className="launch-label">
           Montra HYPE launch configuration
-          <select className="field mt-1 normal-case tracking-normal" value={configId} onChange={(event) => { setConfigId(event.target.value); setPrepared((current) => txHash ? current : null); }} required disabled={!options?.configs.length}>
+          <select className="field mt-2" value={configId} onChange={(event) => { setConfigId(event.target.value); setPrepared((current) => txHash ? current : null); }} required disabled={!options?.configs.length}>
             {options?.configs.map((config) => (
               <option key={config.id} value={config.id}>Row {config.id} · {config.feePercent}% fee · HYPE</option>
             ))}
           </select>
         </label>
-        <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+        <label className="launch-label launch-description-field">
           Description
-          <textarea className="field mt-1 min-h-24 normal-case tracking-normal" placeholder="Tell holders what this coin is for." value={description} maxLength={500} onChange={(event) => edit(setDescription, event.target.value)} />
+          <textarea className="field mt-2 launch-description" placeholder="What is your coin about? The story, the meme, the community." value={description} maxLength={500} onChange={(event) => edit(setDescription, event.target.value)} />
+          <span className="launch-character-count">{description.length}/500</span>
         </label>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+        <div className="launch-social-fields">
+          <label className="launch-label">
             Website
-            <input className="field mt-1 normal-case tracking-normal" placeholder="https://" value={website} onChange={(event) => edit(setWebsite, event.target.value)} />
+            <input className="field mt-2" placeholder="https://" value={website} onChange={(event) => edit(setWebsite, event.target.value)} />
           </label>
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+          <label className="launch-label">
             X / Twitter
-            <input className="field mt-1 normal-case tracking-normal" placeholder="@handle" value={twitter} onChange={(event) => edit(setTwitter, event.target.value)} />
+            <input className="field mt-2" placeholder="@handle" value={twitter} onChange={(event) => edit(setTwitter, event.target.value)} />
           </label>
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+          <label className="launch-label">
             Telegram
-            <input className="field mt-1 normal-case tracking-normal" placeholder="t.me/community" value={telegram} onChange={(event) => edit(setTelegram, event.target.value)} />
+            <input className="field mt-2" placeholder="t.me/community" value={telegram} onChange={(event) => edit(setTelegram, event.target.value)} />
           </label>
         </div>
-        <p className="text-xs text-muted">Montra tokens use 18 decimals. The supply is fixed and added to the pool; the launch has no first buy.</p>
-        <button type="submit" className="btn btn-primary" disabled={busy || !owner || !metadataURI || !configId || !options?.launchEnabled || Boolean(txHash && !successUrl)}>
+        <div className="launch-advanced">
+          <details className="launch-advanced-details">
+            <summary>Fee &amp; tax notes</summary>
+            <p className="launch-hint">
+              {(() => {
+                const row = options?.configs.find((item) => item.id === Number(configId));
+                return row
+                  ? `Montra launch row ${row.id} applies a ${row.feePercent}% fee tier, fixed at launch. `
+                  : "Pick a Montra launch row to see its fee tier. ";
+              })()}
+              The Montra router has no user-side “claim cashback” or “add tax” functions — trading
+              fees are applied on-chain per swap, so there is nothing to configure after launch.
+            </p>
+          </details>
+        </div>
+        <div className="launch-terms">
+          <span>18 decimals · Fixed supply</span>
+          <span>HYPE pool</span>
+          <span>No first buy</span>
+        </div>
+        <button type="submit" className="btn btn-primary launch-submit" disabled={busy || !owner || !metadataURI || !configId || !options?.launchEnabled || Boolean(txHash && !successUrl)}>
           {busy ? "Working…" : "Prepare Montra launch"}
         </button>
       </form>

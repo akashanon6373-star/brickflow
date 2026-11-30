@@ -1,3 +1,4 @@
+import BN from "bn.js";
 import { getMint, getTokenMetadata, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 import { bondingCurvePda, PUMP_PROGRAM_ID, PUMP_SDK } from "@pump-fun/pump-sdk";
 import {
@@ -11,7 +12,7 @@ import {
   type TransactionInstruction,
 } from "@solana/web3.js";
 import { fail } from "../http";
-import { getConnection, getSolanaConfig, requireIntentSecret, type SolanaConfig } from "./config";
+import { getConnection, getSolanaConfig, resolveCluster, requireIntentSecret, type SolanaConfig } from "./config";
 import { hashMessage, INTENT_TTL_MS, openIntent, sealIntent, verifySigned, type IntentBody, type LaunchMeta, type NonceStore } from "./intent";
 
 export interface Simulation {
@@ -87,8 +88,10 @@ async function finish(
   };
 }
 
-export async function prepareTransfer(input: { from: unknown; to: unknown; sol: unknown }): Promise<Prepared> {
-  const config = getSolanaConfig();
+export async function prepareTransfer(input: { from: unknown; to: unknown; sol: unknown; cluster?: unknown }): Promise<Prepared> {
+  // Transfers work on any configured network, so a user-picked dev/test cluster is honoured.
+  // Mainnet is still gated behind the two-setting lock inside resolveCluster.
+  const config = resolveCluster(input.cluster);
   const connection = await getConnection(config);
   const from = publicKey(input.from, "from");
   const to = publicKey(input.to, "to");
@@ -124,14 +127,17 @@ export interface LaunchInput {
   name: unknown;
   symbol: unknown;
   uri: unknown;
+  /** Optional creator fee rate in basis points (0 = Pump.fun's default schedule). */
+  creatorFeeBps?: unknown;
 }
 
-/** Builds the official Pump.fun create_v2 transaction for the connected wallet to sign. */
+/**
+ * Builds the official Pump.fun create_v2 transaction for the connected wallet to sign.
+ * Pump.fun only deploys on mainnet-beta, so the launch is always sealed for mainnet and the
+ * mainnet lock is re-asserted here regardless of the configured default cluster.
+ */
 export async function prepareLaunch(input: LaunchInput): Promise<Prepared> {
-  const config = getSolanaConfig();
-  if (config.cluster !== "mainnet-beta") {
-    fail(503, "Pump.fun launches require SOLANA_CLUSTER=mainnet-beta. Unlock mainnet only after verifying your RPC and wallet.");
-  }
+  const config = resolveCluster("mainnet-beta");
   const connection = await getConnection(config);
   const payer = publicKey(input.payer, "payer");
   const mint = publicKey(input.mint, "mint");
@@ -144,6 +150,15 @@ export async function prepareLaunch(input: LaunchInput): Promise<Prepared> {
     fail(400, "Upload your Pump.fun metadata first; the metadata URI must be HTTPS or IPFS and at most 200 characters.");
   }
   if (mint.equals(payer)) fail(400, "The token mint must be a new wallet-generated key.");
+
+  // The creator fee is the one live, user-settable Pump.fun launch option. Cashback coins can
+  // no longer be created on-chain, so the param is fixed false; we only surface what is real.
+  const creatorFeeBps =
+    typeof input.creatorFeeBps === "number" && Number.isInteger(input.creatorFeeBps)
+      ? input.creatorFeeBps
+      : 0;
+  if (creatorFeeBps < 0 || creatorFeeBps > 10000) fail(400, "The creator fee must be 0 to 100%.");
+
   const existingMint = await connection.getAccountInfo(mint, "confirmed");
   if (existingMint) fail(400, "This mint already exists. Prepare again to generate a fresh mint.");
 
@@ -157,9 +172,11 @@ export async function prepareLaunch(input: LaunchInput): Promise<Prepared> {
     mayhemMode: false,
     cashback: false,
     holderReward: false,
+    ...(creatorFeeBps > 0 ? { creatorFeeBps: new BN(creatorFeeBps) } : {}),
   });
   const warnings = [
     "Pump.fun sets the token supply, decimals and bonding-curve terms. This flow does not include an initial buy.",
+    "Creator fee: " + (creatorFeeBps > 0 ? `${(creatorFeeBps / 100).toString()}% per trade goes to the creator.` : "default Pump.fun schedule."),
     "Your mint key signs locally in this browser; BrickFlow never receives its secret key.",
     "Creating a token may be regulated where you live. Check your local laws; this is not legal advice.",
   ];
@@ -170,6 +187,7 @@ export async function prepareLaunch(input: LaunchInput): Promise<Prepared> {
     name,
     symbol,
     uri,
+    ...(creatorFeeBps > 0 ? { creatorFeeBps } : {}),
   };
   return finish(
     connection,
@@ -180,11 +198,13 @@ export async function prepareLaunch(input: LaunchInput): Promise<Prepared> {
     { kind: "launch", meta },
     {
       platform: "Pump.fun",
+      network: config.cluster,
       name,
       symbol,
       metadataUri: uri,
       mintAddress: meta.mint,
       tokenStandard: "Pump.fun Token-2022",
+      creatorFee: creatorFeeBps > 0 ? `${(creatorFeeBps / 100).toString()}%` : "default",
       initialBuy: "None",
     },
     warnings,
@@ -290,14 +310,37 @@ export async function verifyLaunch(input: { signature: string; intent: string })
   };
 }
 
-/** Test SOL is offered on test networks only and refused on mainnet. */
-export async function airdrop(address: unknown) {
-  const config = getSolanaConfig();
+/**
+ * Global cap so a burst of many client IPs cannot collectively exhaust the testnet faucet.
+ * Separate from the per-IP limit in the route; it is a server-wide backstop.
+ */
+const MAX_AIRDROPS_PER_WINDOW = 20;
+const AIRDROP_WINDOW_MS = 60_000;
+const airdropWindow = { count: 0, resetAt: 0 };
+
+function withinAirdropCap(now = Date.now()): void {
+  if (now >= airdropWindow.resetAt) {
+    airdropWindow.count = 0;
+    airdropWindow.resetAt = now + AIRDROP_WINDOW_MS;
+  }
+  if (airdropWindow.count >= MAX_AIRDROPS_PER_WINDOW) {
+    fail(429, "Too many airdrop requests right now. Please wait a minute and try again.");
+  }
+  airdropWindow.count += 1;
+}
+
+/**
+ * Test SOL is offered on test networks only and refused on mainnet. An optional cluster lets a
+ * UI pick devnet or testnet; the mainnet refusal is re-checked after resolution.
+ */
+export async function airdrop(address: unknown, cluster?: unknown) {
+  const config = resolveCluster(cluster);
   if (config.cluster === "mainnet-beta") fail(400, "Airdrops are not available on mainnet.");
+  withinAirdropCap();
   const connection = await getConnection(config);
   const to = publicKey(address, "address");
   try {
-    return { signature: await connection.requestAirdrop(to, LAMPORTS_PER_SOL), sol: 1 };
+    return { signature: await connection.requestAirdrop(to, LAMPORTS_PER_SOL), sol: 1, network: config.cluster };
   } catch {
     fail(502, "The test network faucet refused the request. It is often rate limited; try again later.");
   }

@@ -6,26 +6,70 @@ import { TEMPLATES } from "@/engine/templates";
 import type { Services } from "@/engine/types";
 import { env } from "./http";
 
-const MODEL = "claude-opus-5-5";
+/**
+ * Provider order, one used per request: Groq (free tier) when GROQ_API_KEY is set,
+ * otherwise Anthropic when ANTHROPIC_API_KEY is set, otherwise the labelled demo planner.
+ */
+export type AiProvider = "groq" | "anthropic" | "demo";
+
+const CLAUDE_MODEL = "claude-opus-5-5";
 // A refused request is re-run on Anthropic's recommended fallback model instead of failing.
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+/** Groq's free-tier default; override per deployment with GROQ_MODEL. */
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+
+export function aiProvider(): AiProvider {
+  if (env("GROQ_API_KEY") !== undefined) return "groq";
+  if (env("ANTHROPIC_API_KEY") !== undefined) return "anthropic";
+  return "demo";
+}
 
 export function aiLive(): boolean {
-  return env("ANTHROPIC_API_KEY") !== undefined;
+  return aiProvider() !== "demo";
 }
 
 let client: Anthropic | undefined;
 const anthropic = () => (client ??= new Anthropic());
 
-interface Reply {
-  text: string;
-  /** The full reply, passed back unchanged when the conversation continues. */
-  content: Anthropic.Beta.BetaContentBlock[];
+/** Text-only chat messages; both providers accept this shape, and the repair loop stays simple. */
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
 }
 
-async function ask(system: string, messages: Anthropic.Beta.BetaMessageParam[], maxTokens: number): Promise<Reply> {
+/** Groq's OpenAI-compatible chat completions endpoint; only the model is free-tuned. */
+async function askGroq(system: string, messages: ChatMessage[], maxTokens: number): Promise<string> {
+  const model = env("GROQ_MODEL") ?? DEFAULT_GROQ_MODEL;
+  const response = await fetch(GROQ_ENDPOINT, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${env("GROQ_API_KEY")!}` },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      max_tokens: maxTokens,
+      messages: [{ role: "system", content: system }, ...messages],
+    }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Groq returned HTTP ${response.status}. ${detail.slice(0, 300)}`);
+  }
+  const data = (await response.json()) as {
+    choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
+  };
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason === "length") throw new Error("The AI reply was cut off before it finished.");
+  const text = choice?.message?.content ?? "";
+  if (!text.trim()) throw new Error("The AI returned an empty reply.");
+  return text;
+}
+
+/** Claude via the Anthropic SDK (kept for deployments that configure it over Groq). */
+async function askClaude(system: string, messages: ChatMessage[], maxTokens: number): Promise<string> {
   const response = await anthropic().beta.messages.create({
-    model: MODEL,
+    model: CLAUDE_MODEL,
     max_tokens: maxTokens,
     betas: [FALLBACK_BETA],
     fallbacks: "default",
@@ -35,8 +79,15 @@ async function ask(system: string, messages: Anthropic.Beta.BetaMessageParam[], 
   });
   if (response.stop_reason === "refusal") throw new Error("The AI declined this request.");
   if (response.stop_reason === "max_tokens") throw new Error("The AI reply was cut off before it finished.");
-  const text = response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
-  return { text, content: response.content };
+  return response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
+}
+
+/** Free models cap their context/output lower; one round of repair instead of two. */
+const MAX_TOKENS = { groq: 8192, anthropic: 16_000 } as const;
+const REPAIR_ROUNDS = { groq: 3, anthropic: 2 } as const;
+
+async function ask(provider: "groq" | "anthropic", system: string, messages: ChatMessage[], maxTokens: number): Promise<string> {
+  return provider === "groq" ? askGroq(system, messages, maxTokens) : askClaude(system, messages, maxTokens);
 }
 
 const TEXT_SYSTEM =
@@ -44,11 +95,12 @@ const TEXT_SYSTEM =
   "Only use numbers that appear in the request; never invent prices, volumes, liquidity, holder counts or confirmations. " +
   "Never give financial, investment or legal advice.";
 
-/** AI-4: without an API key a clearly labelled demo writer is used and no model is called. */
+/** AI-4: without any API key a clearly labelled demo writer is used and no model is called. */
 export const aiText: Services["ai"] = {
   async text(prompt) {
-    if (!aiLive()) return demoAi.text(prompt);
-    return { text: (await ask(TEXT_SYSTEM, [{ role: "user", content: prompt }], 1024)).text.trim(), demo: false };
+    const provider = aiProvider();
+    if (provider === "demo") return demoAi.text(prompt);
+    return { text: (await ask(provider, TEXT_SYSTEM, [{ role: "user", content: prompt }], 1024)).trim(), demo: false };
   },
 };
 
@@ -139,10 +191,11 @@ export type BuildResult =
 
 /**
  * AI-1..AI-3: the model may only output a spec referencing registered bricks. The spec is validated here,
- * gets one automatic repair round, and is validated again in the browser before it is rendered.
+ * gets automatic repair rounds, and is validated again in the browser before it is rendered.
  */
 export async function buildProgram(prompt: string): Promise<BuildResult> {
-  if (!aiLive()) {
+  const provider = aiProvider();
+  if (provider === "demo") {
     const spec = demoPlan(prompt);
     const result = specToWorkspace(spec);
     return result.ok
@@ -150,16 +203,16 @@ export async function buildProgram(prompt: string): Promise<BuildResult> {
       : { ok: false, mode: "demo", issues: result.issues };
   }
 
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
+  const messages: ChatMessage[] = [{ role: "user", content: prompt }];
   let issues: SpecIssue[] = [];
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const reply = await ask(BUILD_SYSTEM, messages, 16000);
-    const spec = parseSpec(reply.text);
+  for (let attempt = 0; attempt < REPAIR_ROUNDS[provider]; attempt++) {
+    const reply = await ask(provider, BUILD_SYSTEM, messages, MAX_TOKENS[provider]);
+    const spec = parseSpec(reply);
     const result = spec ? specToWorkspace(spec) : { ok: false as const, issues: [{ path: "program", message: "The reply was not valid JSON." }] };
     if (result.ok) return { ok: true, mode: "ai", spec: spec as ProgramSpec, name: result.name, repaired: attempt > 0 };
     issues = result.issues;
     messages.push(
-      { role: "assistant", content: reply.content },
+      { role: "assistant", content: reply },
       {
         role: "user",
         content: `The validator rejected that program. Fix every problem and reply with the corrected JSON object only.\n${issues

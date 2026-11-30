@@ -11,9 +11,25 @@ interface Integration {
   detail: string;
 }
 
+interface MontraRow {
+  id: number;
+  feePercent: number;
+}
+
+interface MontraOptions {
+  launchEnabled: boolean;
+  launchFeeHype: string;
+  configs: MontraRow[];
+}
+
+/** Fixed Pump.fun terms: they never change, so they are shown statically. */
+const SOLANA_OPTIONS = ["Token-2022", "6 decimals", "No initial buy", "Mainnet-beta"];
+
 export function Launchpad() {
   const [network, setNetwork] = useState<"solana" | "elysium">("solana");
   const [integrations, setIntegrations] = useState<Integration[]>([]);
+  const [montra, setMontra] = useState<MontraOptions | null>(null);
+  const [montraProblem, setMontraProblem] = useState("");
 
   useEffect(() => {
     void fetch("/api/status", { cache: "no-store" })
@@ -21,69 +37,117 @@ export function Launchpad() {
       .then((data) => setIntegrations(data.integrations ?? []));
   }, []);
 
+  // The launch card previews Montra's live HYPE launch rows, the same list the form offers.
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/elysium/configs", { cache: "no-store" })
+      .then((response) =>
+        response.json().then((data) => {
+          if (!active) return;
+          if (!response.ok) {
+            setMontraProblem(data.error ?? "Montra launch rows unavailable.");
+            return;
+          }
+          setMontra(data);
+        }),
+      )
+      .catch(() => active && setMontraProblem("Could not load Montra launch options."));
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const solana = integrations.find((item) => item.id === "solana");
   const elysium = integrations.find((item) => item.id === "elysium");
-  const active = network === "solana" ? solana : elysium;
+
+  const montraOptions: string[] = montra
+    ? montra.launchEnabled
+      ? [
+          ...montra.configs.slice(0, 3).map((row) => `Row ${row.id} · ${row.feePercent}% fee`),
+          montra.configs.length > 3 ? `+${montra.configs.length - 3} more rows` : "",
+          montra.configs.length === 0 ? "No HYPE rows yet" : "",
+          `Launch fee ${montra.launchFeeHype} HYPE`,
+        ].filter(Boolean)
+      : ["Launches paused by Montra"]
+    : montraProblem
+      ? [montraProblem]
+      : ["Loading Montra rows…"];
+
+  const statusPill = (state: Integration["state"] | undefined) =>
+    state === "working" ? "is-ready" : "is-configure";
+  const statusLabel = (state: Integration["state"] | undefined) =>
+    state === "working" ? "Ready" : "Configure";
 
   return (
-    <div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <button type="button" className={`card text-left p-4 ${network === "solana" ? "border-amber" : ""}`} onClick={() => setNetwork("solana")}>
-          <span className="eyebrow">Chain 01</span>
-          <span className="mt-2 flex items-center justify-between gap-3">
-            <strong className="text-xl">Solana</strong>
-            <span className={`tag ${solana?.state === "working" ? "tag-working" : solana?.state === "demo" ? "tag-demo" : "tag-off"}`}>
-              {solana?.state === "working" ? "Ready" : solana?.state === "demo" ? "Demo" : "Configure"}
+    <div className="launchpad">
+      <div className="launch-network-switch" aria-label="Choose launch platform">
+        <button
+          type="button"
+          className={`launch-network-option ${network === "solana" ? "is-selected" : ""}`}
+          aria-pressed={network === "solana"}
+          onClick={() => setNetwork("solana")}
+        >
+          <span className="launch-network-copy">
+            <span className="eyebrow">Chain 01</span>
+            <strong>Solana</strong>
+            <small>Pump.fun · Token-2022 · SPL</small>
+            <span className="launch-network-options">
+              {SOLANA_OPTIONS.map((option) => (
+                <span key={option} className="launch-network-option-pill">{option}</span>
+              ))}
             </span>
           </span>
-          <span className="mt-2 block text-sm text-muted">Token-2022 · SPL · Fast finality</span>
+          <span className="launch-network-actions">
+            {network === "solana" && <span className="launch-selection-badge">Selected</span>}
+            <span className={`launch-status ${statusPill(solana?.state)}`}>{statusLabel(solana?.state)}</span>
+          </span>
         </button>
-        <button type="button" className={`card text-left p-4 ${network === "elysium" ? "border-amber" : ""}`} onClick={() => setNetwork("elysium")}>
-          <span className="eyebrow">Chain 02</span>
-          <span className="mt-2 flex items-center justify-between gap-3">
-            <strong className="text-xl">Elysium</strong>
-            <span className={`tag ${elysium?.state === "working" ? "tag-working" : "tag-off"}`}>
-              {elysium?.state === "working" ? "Ready" : "Configure"}
+        <button
+          type="button"
+          className={`launch-network-option ${network === "elysium" ? "is-selected" : ""}`}
+          aria-pressed={network === "elysium"}
+          onClick={() => setNetwork("elysium")}
+        >
+          <span className="launch-network-copy">
+            <span className="eyebrow">Chain 02</span>
+            <strong>Elysium</strong>
+            <small>Montra · ERC-20 · 18 decimals</small>
+            <span className="launch-network-options">
+              {montraOptions.map((option) => (
+                <span key={option} className="launch-network-option-pill">{option}</span>
+              ))}
             </span>
           </span>
-          <span className="mt-2 block text-sm text-muted">ERC-20 · EVM · Fixed supply</span>
+          <span className="launch-network-actions">
+            {network === "elysium" && <span className="launch-selection-badge">Selected</span>}
+            <span className={`launch-status ${statusPill(elysium?.state)}`}>{statusLabel(elysium?.state)}</span>
+          </span>
         </button>
       </div>
 
-      {active && (
-        <div className="mt-4 border border-rule p-3 text-sm text-muted">
-          <strong className="text-ink">{active.name}:</strong> {active.detail}
-        </div>
+      {network === "solana" && solana && solana.state !== "working" && (
+        <p className="launch-configuration-note">{solana.detail}</p>
+      )}
+      {network === "elysium" && elysium && elysium.state !== "working" && (
+        <p className="launch-configuration-note">{elysium.detail}</p>
       )}
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_320px]">
-        <div>{network === "solana" ? <SolanaLaunch /> : <ElysiumLaunch />}</div>
-        <aside className="card sticky top-24 p-5">
-          <p className="eyebrow">Launch checklist</p>
-          <ol className="mt-4 space-y-4 text-sm">
-            {[
-              ["01", "Connect wallet", "Use a browser wallet on the selected chain."],
-              ["02", "Define coin", "Set name, symbol, supply, decimals and metadata."],
-              ["03", "Review transaction", "Check authorities, estimated cost and warnings."],
-              ["04", "Sign & verify", "Broadcast in your wallet, then confirm on chain."],
-            ].map(([number, title, detail]) => (
-              <li key={number} className="flex gap-3">
-                <span className="mono text-xs text-amber">{number}</span>
-                <span>
-                  <strong className="block">{title}</strong>
-                  <span className="mt-1 block text-xs text-muted">{detail}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-5 border-t border-rule pt-4">
-            <p className="text-xs font-bold text-bad">Real launch checklist</p>
-            <p className="mt-2 text-xs text-muted">
-              Confirm the network and contract data in your wallet. Do not deploy funds you cannot afford to lose.
-            </p>
-          </div>
-        </aside>
+      <div className="launch-form">
+        {network === "solana" ? <SolanaLaunch /> : <ElysiumLaunch />}
       </div>
+
+      <ol className="launch-steps">
+        {[
+          ["01", "Add details"],
+          ["02", "Review launch"],
+          ["03", "Sign & verify"],
+        ].map(([number, label]) => (
+          <li key={number}>
+            <span>{number}</span>
+            <strong>{label}</strong>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

@@ -26,7 +26,7 @@ This repository currently contains the **engine and backend**. The visual editor
 | `POST /api/ai/build` `{prompt}` | Returns a validated program spec |
 | `POST /api/ai/text` `{prompt}` | Short AI text |
 | `GET /api/market/tokens[?symbol=]` | Token stats; `demo: true` means DEMO DATA |
-| `POST /api/webhooks/send` `{url, body}` | Outbound webhook (simulated unless enabled) |
+| `POST /api/webhooks/send` `{url, body}` | Outbound webhook (simulated unless `WEBHOOK_LIVE=true` and the host/URL is allowlisted) |
 | `GET /api/solana/wallet[?address=]` | RPC health, or a wallet balance |
 | `POST /api/solana/wallet` `{address}` | Test SOL airdrop (refused on mainnet) |
 | `POST /api/solana/prepare` | Builds and simulates a `transfer` or `launch`; returns a review, the transaction and a sealed intent |

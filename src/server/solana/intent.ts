@@ -11,6 +11,9 @@ export interface LaunchMeta {
   name: string;
   symbol: string;
   uri: string;
+  /** Creator fee rate in basis points (0 = Pump.fun's default schedule). */
+  creatorFeeBps?: number;
+  holderReward?: boolean;
 }
 
 export interface TransferMeta {

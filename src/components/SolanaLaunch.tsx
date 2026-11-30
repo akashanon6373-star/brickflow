@@ -1,7 +1,7 @@
 "use client";
 
 import { Keypair, Transaction } from "@solana/web3.js";
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 declare global {
   interface Window {
@@ -46,7 +46,19 @@ export function SolanaLaunch() {
   const [verified, setVerified] = useState<Record<string, unknown> | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [availableNetworks, setAvailableNetworks] = useState<string[]>([]);
+  const [creatorFee, setCreatorFee] = useState("");
   const mintKey = useRef<Keypair | null>(null);
+
+  // The server tells us which networks are unlocked, so the picker never offers a locked one.
+  useEffect(() => {
+    void fetch("/api/solana/wallet", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => {
+        if (Array.isArray(data.availableClusters)) setAvailableNetworks(data.availableClusters);
+      })
+      .catch(() => {});
+  }, []);
 
   const clearMintKey = () => {
     mintKey.current?.secretKey.fill(0);
@@ -129,10 +141,19 @@ export function SolanaLaunch() {
       clearMintKey();
       const mint = Keypair.generate();
       mintKey.current = mint;
+      const feeBps = creatorFee.trim() === "" ? 0 : Math.round((Number(creatorFee) * 100) || 0);
       const response = await fetch("/api/solana/prepare", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ kind: "launch", payer, mint: mint.publicKey.toBase58(), name, symbol, uri: metadataUri }),
+        body: JSON.stringify({
+          kind: "launch",
+          payer,
+          mint: mint.publicKey.toBase58(),
+          name,
+          symbol,
+          uri: metadataUri,
+          ...(feeBps > 0 ? { creatorFeeBps: feeBps } : {}),
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not prepare the Pump.fun launch.");
@@ -203,34 +224,49 @@ export function SolanaLaunch() {
   };
 
   return (
-    <div className="card p-5">
-      <p className="eyebrow">Solana launch · Pump.fun</p>
-      <h2 className="h2 mt-2 text-xl">Launch on Pump.fun</h2>
-      <p className="lede mt-3 text-sm">
-        Upload your final coin details to Pump.fun, review the create transaction, then sign on Solana mainnet.
-      </p>
-      <button type="button" className="btn btn-sm mt-4" onClick={() => void connect()}>
-        {payer ? `Connected ${payer.slice(0, 5)}…${payer.slice(-4)}` : "Connect Solana wallet"}
-      </button>
+    <div className="card launch-form-card">
+      <div className="launch-form-heading">
+        <div>
+          <p className="eyebrow">Solana · Pump.fun</p>
+          <h2 className="launch-section-title">Token details</h2>
+        </div>
+        <button type="button" className="btn btn-sm launch-connect" onClick={() => void connect()}>
+          {payer ? `Connected ${payer.slice(0, 5)}…${payer.slice(-4)}` : "Connect wallet"}
+        </button>
+      </div>
+      <p className="launch-form-copy">Upload your final coin details, review the Pump.fun transaction, then sign on Solana mainnet.</p>
 
-      <form className="mt-6 grid gap-4" onSubmit={(event) => void prepare(event)}>
-        <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-            Coin name
-            <input
-              className="field mt-1 normal-case tracking-normal"
-              placeholder="Example Coin"
-              value={name}
-              maxLength={32}
-              onChange={(event) => editSocial(setName, event.target.value)}
-              required
-            />
-          </label>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-              Token logo (JPG, PNG or GIF)
+      <form className="launch-fields" onSubmit={(event) => void prepare(event)}>
+        <div className="launch-identity-grid">
+          <div className="launch-identity-fields">
+            <label className="launch-label">
+              Token name*
               <input
-                className="field mt-1 normal-case tracking-normal"
+                className="field mt-2"
+                placeholder="e.g. Moon Cat"
+                value={name}
+                maxLength={32}
+                onChange={(event) => editSocial(setName, event.target.value)}
+                required
+              />
+            </label>
+            <label className="launch-label">
+              Token symbol*
+              <input
+                className="field mt-2"
+                placeholder="e.g. MCAT"
+                value={symbol}
+                maxLength={13}
+                onChange={(event) => editSocial(setSymbol, event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                required
+              />
+            </label>
+          </div>
+          <div className="launch-logo-field">
+            <span className="launch-label">Token logo*</span>
+            <label className="launch-upload-dropzone">
+              <input
+                className="launch-file-input"
                 type="file"
                 accept="image/png,image/jpeg,image/gif"
                 onChange={(event) => {
@@ -242,20 +278,24 @@ export function SolanaLaunch() {
                   event.target.value = "";
                 }}
               />
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4h14v-4" />
+              </svg>
+              <span>{selectedLogo?.name ?? (metadataUri ? "Logo uploaded to Pump.fun" : "PNG, JPG or GIF · max 15 MB")}</span>
+              <span className="launch-browse">Browse files</span>
             </label>
             <button
               type="button"
-              className="btn btn-sm mt-2"
+              className="btn btn-sm launch-upload-button"
               disabled={!selectedLogo || !name.trim() || !symbol || logoUploading}
               onClick={() => void uploadLogo()}
             >
               {logoUploading ? "Uploading…" : metadataUri ? "Uploaded to Pump.fun" : "Upload logo & metadata"}
             </button>
-            {selectedLogo && <p className="mt-1 truncate text-xs text-muted">{selectedLogo.name}</p>}
           </div>
         </div>
         {(logo || logoUploading) && (
-          <div className="flex items-center gap-3 rounded border border-rule p-3">
+          <div className="launch-upload-result">
             {logo ? <img src={logo} alt="Uploaded token logo" className="h-16 w-16 rounded-full object-cover" /> : <div className="h-16 w-16 rounded-full border border-dashed border-rule" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold">{logoUploading ? "Uploading to Pump.fun…" : "Logo and metadata uploaded"}</p>
@@ -263,43 +303,72 @@ export function SolanaLaunch() {
             </div>
           </div>
         )}
-        <label className="block text-xs font-bold uppercase tracking-wider text-muted">
-          Ticker
-          <input
-            className="field mt-1 normal-case tracking-normal"
-            placeholder="COIN"
-            value={symbol}
-            maxLength={13}
-            onChange={(event) => editSocial(setSymbol, event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
-            required
-          />
-        </label>
-        <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+        <label className="launch-label launch-description-field">
           Description
           <textarea
-            className="field mt-1 min-h-24 normal-case tracking-normal"
-            placeholder="Tell holders what this coin is for."
+            className="field mt-2 launch-description"
+            placeholder="What is your coin about? The story, the meme, the community."
             value={description}
             maxLength={1000}
             onChange={(event) => editSocial(setDescription, event.target.value)}
           />
+          <span className="launch-character-count">{description.length}/1000</span>
         </label>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+        <div className="launch-social-fields">
+          <label className="launch-label">
             Website
-            <input className="field mt-1 normal-case tracking-normal" placeholder="https://" value={website} onChange={(event) => editSocial(setWebsite, event.target.value)} />
+            <input className="field mt-2" placeholder="https://" value={website} onChange={(event) => editSocial(setWebsite, event.target.value)} />
           </label>
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+          <label className="launch-label">
             X / Twitter
-            <input className="field mt-1 normal-case tracking-normal" placeholder="@handle" value={twitter} onChange={(event) => editSocial(setTwitter, event.target.value)} />
+            <input className="field mt-2" placeholder="@handle" value={twitter} onChange={(event) => editSocial(setTwitter, event.target.value)} />
           </label>
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted">
+          <label className="launch-label">
             Telegram
-            <input className="field mt-1 normal-case tracking-normal" placeholder="t.me/community" value={telegram} onChange={(event) => editSocial(setTelegram, event.target.value)} />
+            <input className="field mt-2" placeholder="t.me/community" value={telegram} onChange={(event) => editSocial(setTelegram, event.target.value)} />
           </label>
         </div>
-        <p className="text-xs text-muted">Pump.fun chooses the token supply and decimals. This launch does not make an initial buy.</p>
-        <button type="submit" className="btn btn-primary" disabled={busy || !payer || !metadataUri || Boolean(signature && verified?.verified !== true)}>
+        <div className="launch-advanced">
+          <details className="launch-advanced-details">
+            <summary>Advanced launch options</summary>
+            <div className="launch-advanced-grid">
+              <label className="launch-label">
+                Creator fee (% of each trade)
+                <input
+                  className="field mt-2"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  placeholder="0 = Pump.fun default"
+                  value={creatorFee}
+                  onChange={(event) => setCreatorFee(event.target.value)}
+                />
+              </label>
+              <div className="launch-label">
+                <span>Networks available on this server</span>
+                <div className="launch-network-list">
+                  {(availableNetworks.length ? availableNetworks : ["devnet", "testnet"]).map((cluster) => (
+                    <span key={cluster} className={`launch-network-pill ${cluster === "mainnet-beta" ? "is-mainnet" : ""}`}>
+                      {cluster}
+                    </span>
+                  ))}
+                </div>
+                <span className="launch-hint">
+                  Test SOL transfers and airdrops can target devnet or testnet.
+                  Pump.fun token launches always deploy on mainnet-beta.
+                </span>
+              </div>
+            </div>
+          </details>
+        </div>
+        <div className="launch-terms">
+          <span>Pump.fun sets supply and decimals</span>
+          <span>No initial buy</span>
+          <span>Mainnet launch</span>
+        </div>
+        <button type="submit" className="btn btn-primary launch-submit" disabled={busy || !payer || !metadataUri || Boolean(signature && verified?.verified !== true)}>
           {busy ? "Working…" : "Prepare Pump.fun launch"}
         </button>
       </form>

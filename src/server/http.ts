@@ -71,8 +71,22 @@ export function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(left, right);
 }
 
+/**
+ * Best-effort client IP for rate limiting. Uses the right-most `x-forwarded-for` entry: a
+ * trusted proxy appends the real client IP at the end of the list, and only the first entry
+ * is attacker-controllable, so taking the last one defeats the "rotate the header" bypass.
+ *
+ * This still assumes the deployment does not let clients forward a spoofed header past the
+ * outer proxy. For full protection, configure the proxy/edge to strip or overwrite
+ * `x-forwarded-for` and `x-real-ip` from untrusted sources.
+ */
 function clientIp(request: Request): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",").map((part) => part.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 const buckets = new Map<string, { count: number; resetAt: number }>();

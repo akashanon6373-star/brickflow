@@ -30,6 +30,30 @@
 - Status: Resolved
 - Files: `src/server/elysium/config.ts`
 
+## Rate limit could be bypassed by rotating `x-forwarded-for`
+- Problem: `clientIp()` read the left-most `x-forwarded-for` entry, which an attacker controls when a proxy is in front. Rotating that header gave a fresh bucket every request and voided every `rateLimit`.
+- Fix: read the right-most entry (the trusted proxy appends the real client IP last); added a server-wide cap to the airdrop and to live outbound-webhook sends so IP rotation can't exhaust them.
+- Status: Resolved
+- Files: `src/server/http.ts`, `src/server/solana/tx.ts`, `src/server/webhooks.ts`
+
+## Unauthenticated `/api/webhooks/send` could POST to any allowlisted host
+- Problem: when `WEBHOOK_LIVE=true`, any visitor could send attacker-chosen text to any path on an allowlisted host — including a specific Discord/Slack webhook URL+token.
+- Fix: added an optional exact-URL allowlist (`WEBHOOK_ALLOWED_URLS`) that overrides the host list when set, and a global per-minute send cap. Documented both in `.env.example` and the README.
+- Status: Resolved
+- Files: `src/server/webhooks.ts`, `.env.example`, `README.md`
+
+## Missing security response headers and unthrottled recon endpoints
+- Problem: no HSTS/CSP/nosniff/frame headers; `/api/status` and `/api/elysium/configs` had no rate limit, so the latter could amplify shared-RPC load and the former was an unthrottled recon surface.
+- Fix: added `headers()` in `next.config.ts` (CSP without nonces, since `cacheComponents`/PPR is incompatible with them), and `rateLimit` on both routes.
+- Status: Resolved
+- Files: `next.config.ts`, `src/app/api/status/route.ts`, `src/app/api/elysium/configs/route.ts`
+
+## `used_nonces` table grew without bound
+- Problem: nonces were inserted with an expiry but never deleted, so the table grew forever on serverless.
+- Fix: added `used_nonces_expiry_idx` in the schema and `withNoncePurge`, which prunes expired rows fire-and-forget at most once a minute via `purgeExpiredNonces`.
+- Status: Resolved
+- Files: `supabase/schema.sql`, `src/server/cloud/supabase.ts`, `src/server/status.ts`
+
 ## Dev server serves an old stylesheet
 - Problem: edits to `src/app/globals.css` do not show up in `next dev`, even after a restart.
 - Cause: stale Turbopack cache under `.next/dev` (seen 2026-10-13 after running `next build` while the dev server was up).

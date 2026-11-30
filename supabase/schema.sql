@@ -64,10 +64,15 @@ create table if not exists public.approvals (
 );
 
 -- Single-use transaction nonces (replay protection). Server only: no policies, so only the service role can touch it.
+-- Rows are inserted with a one-time expires_at; the app deletes expired rows on each submit
+-- (see purgeExpiredNonces in src/server/cloud/supabase.ts). The index speeds up that purge
+-- and stops the table from growing without bound between cleanups.
 create table if not exists public.used_nonces (
   nonce text primary key,
   expires_at timestamptz not null
 );
+
+create index if not exists used_nonces_expiry_idx on public.used_nonces (expires_at);
 
 create index if not exists deployments_active_idx on public.deployments (status) where status = 'active';
 create index if not exists runs_deployment_idx on public.runs (deployment_id, created_at desc);

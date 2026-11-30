@@ -33,6 +33,37 @@ When: preparing or verifying a token launch.
 How: upload metadata through the selected platform; build and simulate its official launch transaction server-side; seal the exact reviewed transaction; have the wallet sign it. For Pump.fun, generate and retain the mint keypair only in the browser and support only mainnet-beta. For Elysium, resolve Montra's live HYPE launch configuration and verify the submitted transaction and receipt.
 Don't: deploy a custom token contract, send browser-generated secrets to the server, or claim a launch succeeded before platform verification.
 
+## Rate limiting
+When: any public endpoint that can amplify load (RPC reads, airdrops, outbound sends) or is
+unauthenticated.
+How: `rateLimit(request, "name", N)` per IP. `clientIp()` reads the right-most
+`x-forwarded-for` entry (the first is attacker-rotatable). Where the abuse is per-deployment
+rather than per-client, also keep a small server-wide cap (see the airdrop cap in `solana/tx.ts`
+and the global cap in `webhooks.ts`).
+Don't: index `x-forwarded-for` at 0, or trust the left-most entry behind any proxy.
+
+## Outbound webhook strict allowlist
+When: `WEBHOOK_LIVE` is set and callers may choose the destination.
+How: `WEBHOOK_ALLOWED_URLS` (exact full https URLs) overrides the host-level `WEBHOOK_ALLOWLIST`
+when non-empty; a global per-minute send cap is enforced in `outboundWebhooks.send`.
+Don't: let a caller pick an arbitrary path on an allowlisted host; that exposes the
+specific Discord/Slack webhook token.
+
+## Security response headers
+When: any deployment behind HTTPS.
+How: `next.config.ts` sets `headers()` once with HSTS, `nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy`, `Permissions-Policy`, and a CSP that blocks `object-src` and frames
+(`frame-ancestors 'none'`). Scripts/styles keep `'unsafe-inline'` because PPR hydration
+needs it and the project's `cacheComponents` is incompatible with per-request nonces.
+Don't: add a nonce-based CSP via `proxy.ts` — it breaks `cacheComponents` partial prerendering.
+
+## DB table hygiene
+When: a table grows one row per transaction (e.g. `used_nonces`).
+How: give it an expiry index (`used_nonces_expiry_idx`) and prune opportunistically —
+`withNoncePurge` in `cloud/supabase.ts` fires `purgeExpiredNonces()` at most once a minute,
+fire-and-forget, so a prune failure never blocks a submit.
+Don't: make pruning block the hot path.
+
 ## UI styling
 When: any new page or component.
 How: use the classes in `src/app/globals.css` (`.card`, `.btn`, `.btn-primary`, `.pill`, `.tag`, `.field`, `.display`, `.h2`, `.eyebrow`, `.lede`, `.wrap`, `.dots`) plus Tailwind utilities for layout. Dark theme: pale periwinkle (`--ink`) on navy (`--paper`), 1px `--rule` borders (`border-rule`), cut-corner buttons, mono uppercase labels (`.eyebrow`). Text on bright fills uses `--on-bright`.
@@ -48,7 +79,37 @@ When: changing the home backdrop.
 How: everything lives in `Immersive.tsx`; three.js is loaded with a dynamic import inside the effect, bricks are one InstancedMesh, and scroll progress drives both the build and the camera. Dispose everything in the cleanup.
 Don't: import three at module top level (it would land in every page bundle), or leave the loader up if WebGL fails.
 
+## Cluster-aware tx flows
+When: a user may pick which Solana network to target (transfer, airdrop, launch).
+How: `resolveCluster(requested)` in `solana/config.ts` resolves an optional user-picked cluster
+through the same lock rules as the configured default (mainnet still needs
+`SOLANA_ALLOW_MAINNET=true`), then `getConnection` re-proves the RPC is that network via
+genesis hash. `prepareTransfer` and `airdrop` accept an optional `cluster`; `prepareLaunch`
+always resolves mainnet-beta because Pump.fun only deploys there. `availableLaunchClusters()`
+is exposed on `/api/solana/wallet` so the UI only offers unlocked networks.
+Don't: add a devnet/testnet picker to a launch button — launches are chain-fixed; dev/test
+networks apply to transfers and airdrops.
+
+## Only surface what the chain really supports
+When: a request asks for a feature on an external platform (cashback, tax, fees, claim).
+How: probe the live contract bytecode for its real selectors before building UI (see
+`scripts/probe-montra-router.mjs`), and check the SDK deprecations. Pump.fun `cashback`
+coins are deprecated and rejected on-chain (6082) — do not expose a toggle. The live
+`create_v2` options that DO work are `creatorFeeBps` and `holderReward`. The Montra router
+is a Uniswap-v4 pool router with no user-side claim/tax functions; per-token fees are the
+launch-row fee tiers, sealed at launch.
+Don't: ship buttons that call functions that don't exist on-chain — they revert, and on
+real-money flows that's dangerous.
+
+## Launch network switcher
+When: choosing between Solana (Pump.fun) and Elysium (Montra) on /launch.
+How: the selected card shows a lime "Selected" badge and a filled bullet before the name; each card lists
+its options as small pills — Pump.fun's fixed terms statically, Montra's live HYPE rows from
+`/api/elysium/configs` (first three rows + fee, "paused" or "unavailable" states shown honestly).
+Don't: invent Montra rows client-side; the pills come only from the live configs endpoint.
+
 ## Responsive layout
 When: any layout change.
-How: check at 375px, 768px and desktop. Phone and tablet rules live at the end of `globals.css` (`max-width: 1023px`, `767px`, `639px`, and `pointer: coarse` for tap targets). `--header-h` must match the header height (two rows below 768px) because the first home chapter subtracts it.
+How: check at 375px, 768px and desktop. Phone and tablet rules live at the end of `globals.css` (`max-width: 1023px`, `767px`, `639px`, and `pointer: coarse` for tap targets). `--header-h` must match the header height because the first home chapter subtracts it.
+On phones, `SiteHeader` uses a native `<details>` hamburger menu; keep the compact single-row height reflected in `--header-h`.
 Don't: put content at the very bottom of a home chapter; the fixed bottom bar covers the last ~50px.

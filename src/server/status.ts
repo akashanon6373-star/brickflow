@@ -1,7 +1,7 @@
 import { abortableSleep } from "@/engine/demo";
 import { aiLive, aiText } from "./ai";
 import type { RunnerServices } from "./cloud/runner";
-import { cloudAuthConfigured, cloudRunnerConfigured, supabaseNonceStore } from "./cloud/supabase";
+import { cloudAuthConfigured, cloudRunnerConfigured, supabaseNonceStore, withNoncePurge } from "./cloud/supabase";
 import { env } from "./http";
 import { getMarket } from "./market";
 import { getSolanaConfig } from "./solana/config";
@@ -23,7 +23,8 @@ export function serverServices(): RunnerServices {
 const localNonces = memoryNonceStore();
 
 export function nonceStore(): NonceStore {
-  return supabaseNonceStore() ?? localNonces;
+  const dbStore = supabaseNonceStore();
+  return dbStore ? withNoncePurge(dbStore) : localNonces;
 }
 
 export type IntegrationState = "working" | "demo" | "not-configured";

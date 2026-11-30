@@ -145,8 +145,10 @@ describe("solana configuration", () => {
 
   it("only enables Pump.fun token creation on explicitly configured mainnet", async () => {
     vi.stubEnv("SOLANA_CLUSTER", "devnet");
+    // The launch resolves mainnet directly; when that network is not unlocked the request
+    // is refused with the standard mainnet-lock message.
     await expect(prepareLaunch({ payer: "", mint: "", name: "", symbol: "", uri: "" }))
-      .rejects.toMatchObject({ status: 503, message: expect.stringMatching(/Pump.fun launches require.*mainnet-beta/) });
+      .rejects.toMatchObject({ status: 503, message: expect.stringMatching(/Mainnet is locked.*SOLANA_ALLOW_MAINNET/) });
   });
 });
 

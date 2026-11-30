@@ -122,6 +122,20 @@ export function supabaseCloudStore(): CloudStore | null {
   };
 }
 
+/**
+ * Deletes nonces whose expiry has passed. Best-effort and cheap thanks to the
+ * used_nonces_expiry_idx index; keeps the table from growing without bound.
+ */
+export async function purgeExpiredNonces(now = new Date()): Promise<void> {
+  const db = adminClient();
+  if (!db) return;
+  const { error } = await db.from("used_nonces").delete().lt("expires_at", now.toISOString());
+  if (error) throw new Error(`Could not prune expired transaction nonces: ${error.message}`);
+}
+
+let lastNoncePurge = 0;
+const NONCE_PURGE_INTERVAL_MS = 60_000;
+
 /** Replay protection that holds across serverless instances: the primary key rejects a reused nonce. */
 export function supabaseNonceStore(): NonceStore | null {
   const db = adminClient();
@@ -132,6 +146,26 @@ export function supabaseNonceStore(): NonceStore | null {
       if (!error) return true;
       if (error.code === "23505") return false;
       throw new Error(`Could not record the transaction nonce: ${error.message}`);
+    },
+  };
+}
+
+/**
+ * Wraps a NonceStore so expired rows are pruned at most once a minute, off the request path.
+ * The prune is fire-and-forget: a failed prune is logged, never thrown, because it must not
+ * make a legitimate transaction submit fail.
+ */
+export function withNoncePurge(store: NonceStore): NonceStore {
+  return {
+    async use(nonce, expiresAt) {
+      const now = Date.now();
+      if (now - lastNoncePurge >= NONCE_PURGE_INTERVAL_MS) {
+        lastNoncePurge = now;
+        void purgeExpiredNonces().catch((cause) => {
+          console.error("Could not prune expired transaction nonces:", cause instanceof Error ? cause.message : cause);
+        });
+      }
+      return store.use(nonce, expiresAt);
     },
   };
 }
