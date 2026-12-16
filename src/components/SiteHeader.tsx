@@ -6,6 +6,7 @@ const LINKS = [
   { href: "/launch", label: "Launch" },
   { href: "/templates", label: "Templates" },
   { href: "/bricks", label: "Bricks" },
+  { href: "/approvals", label: "Approvals" },
   { href: "/settings", label: "Settings" },
 ];
 

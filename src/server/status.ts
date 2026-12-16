@@ -8,6 +8,8 @@ import { getSolanaConfig } from "./solana/config";
 import { memoryNonceStore, type NonceStore } from "./solana/intent";
 import { outboundWebhooks, webhooksLive } from "./webhooks";
 import { getElysiumConfig } from "./elysium/config";
+import { pollMontraTrades } from "./cloud/montra-trades";
+import { pollPumpTrades } from "./cloud/pump-trades";
 
 /** The live services used by server-side runs. Each one falls back to a labelled demo when it is not configured. */
 export function serverServices(): RunnerServices {
@@ -15,6 +17,8 @@ export function serverServices(): RunnerServices {
     market: getMarket().service,
     ai: aiText,
     webhooks: outboundWebhooks,
+    pollMontraTrades,
+    pollPumpTrades,
     now: () => Date.now(),
     sleep: abortableSleep,
   };
@@ -115,7 +119,7 @@ export function integrationStatus(): Integration[] {
       id: "swaps",
       name: "Buy & sell execution",
       state: "not-configured",
-      detail: "Not built. Buy and sell bricks record previews only; nothing is signed or sent.",
+      detail: "Live Solana and Elysium triggers can create review proposals. Quotes, wallet signing, and transaction verification are not available yet.",
     },
   ];
 }

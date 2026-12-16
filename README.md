@@ -16,8 +16,9 @@ This repository currently contains the **engine and backend**. The visual editor
 | Market data, webhooks | `src/server/market.ts`, `webhooks.ts` | Demo/simulated unless configured |
 | Solana | `src/server/solana/` | Network lock, sealed intents, transfer and Token-2022 launch, on-chain verification |
 | Elysium | `src/server/elysium/` | Montra token launches with live HYPE configurations and on-chain verification |
-| Cloud runner | `src/server/cloud/` | Timer and volume triggers, signed inbound webhooks, approvals |
+| Cloud runner | `src/server/cloud/` | Timer, volume, Solana/Pump and Elysium/Montra trade triggers (polled every 5 minutes); pending approvals |
 | Database | `supabase/schema.sql` | Tables with row-level security |
+| Dev profit tracker | `src/lib/tracker/`, `src/server/tracker/` | Read-only Solana revenue intelligence: token identification, evidence-based creator/fee discovery, bounded wallet-graph, decimal-safe accounting, protocol adapters. Vertical slice (Phase 0) — labelled `simulated`, no live fetch yet. Docs in `docs/tracker/`. |
 
 ## API
 
@@ -34,6 +35,8 @@ This repository currently contains the **engine and backend**. The visual editor
 | `POST /api/solana/submit` `{signedTransaction, intent}` | Broadcasts only if byte-identical to what was reviewed |
 | `GET /api/solana/status?signature=` | Confirmation state |
 | `POST /api/solana/verify-launch` `{signature, intent}` | Reads the mint back from the chain and checks it |
+| `GET /api/trade-approvals` | Lists the signed-in user's pending and past trade proposals |
+| `POST /api/trade-approvals/reject` `{id}` | Rejects a pending trade proposal |
 | `POST /api/cron/tick` | Scheduler pass (needs `Authorization: Bearer CRON_SECRET`) |
 | `POST /api/hooks/{deploymentId}` | Signed inbound webhook for a deployed agent |
 
@@ -48,6 +51,7 @@ npm run dev
 ```
 
 With no configuration the app runs in local/demo mode. Copy `.env.example` to `.env.local` to switch integrations on.
+For Pump trade-trigger USD thresholds, configure live DexScreener data and include the wrapped-SOL mint as `SOL` in `MARKET_TOKENS`.
 
 ## Check it
 
@@ -70,7 +74,7 @@ place of a wallet and refuses to run against mainnet.
 ## Safety rules
 
 - No seed phrase or private key is ever requested, stored or transmitted. Signing happens only in the user's wallet.
-- Agents can only propose transfers. A person reviews and signs each one.
+- Agents can only propose transfers and trades. Buy/sell triggers create reviewable proposals, but trade quotes and wallet-signed execution are not available yet.
 - A launch or transfer is done only after on-chain confirmation, and launches are read back and checked.
 - Prices, volume, liquidity, holders and confirmations are never invented. Demo data is always labelled.
 

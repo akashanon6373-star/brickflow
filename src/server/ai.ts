@@ -133,7 +133,7 @@ Rules the validator enforces:
 - An agent must be created with agent_create before other agent bricks use its name.
 - Token fields take a symbol, or "ANY" to mean the token of the triggering event.
 
-The product never trades or moves money by itself: prepare_buy and prepare_sell only record a preview, and propose_transfer only creates a proposal that a person must sign. If the request asks for automatic trading or transfers, build the closest program that uses those bricks instead.
+The product never signs or sends trades by itself: in live deployments, prepare_buy and prepare_sell create pending trade approvals. Wallet-signed trade execution is not available yet, so never claim a trade can be completed from the approval queue. Test runs only show previews. Live trade actions require a real token contract or mint address; use a specific address rather than ANY. propose_transfer only creates a proposal that a person must sign. If the request asks for unattended trading or transfers, build the closest program that uses those approval-gated bricks instead.
 
 Bricks:
 ${brickCatalogue()}

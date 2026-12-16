@@ -100,7 +100,7 @@ export const TEMPLATES: Template[] = [
     id: "guarded-buy-preview",
     name: "Guarded Buy Preview",
     description:
-      "On a buy, if the program is enabled and volume is high, prepare a buy preview for a person to review. Nothing is signed.",
+      "On a buy, if the program is enabled and volume is high, prepare a buy for a person to review. Live deployments create a pending approval; the person must sign it.",
     tags: ["buy", "preview"],
     spec: {
       name: "Guarded Buy Preview",
@@ -117,7 +117,7 @@ export const TEMPLATES: Template[] = [
               }),
             },
             {
-              then: [b("prepare_buy", { token: "ANY" }, { usd: num(25) }), record("success", "buy preview prepared for {token}")],
+              then: [b("prepare_buy", { token: "ANY" }, { usd: num(25) }), record("success", "buy approval queued for {token}")],
               else: [record("skipped", "conditions not met for {token}")],
             },
           ),

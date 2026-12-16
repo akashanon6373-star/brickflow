@@ -59,10 +59,10 @@ const token = () => text("token", "ANY");
 
 const BRICKS: BrickDef[] = [
   // Events
-  brick("event", "event", "on_buy", "when a buy ≥ $ hits", "Starts when a buy of at least this size happens.", {
+  brick("event", "event", "on_buy", "when a buy ≥ $ hits", "Cloud polling runs about every 5 minutes. Use a Solana mint or Elysium contract; the first poll only baselines recent history.", {
     fields: [num("minUsd", 0, 0), token()],
   }),
-  brick("event", "event", "on_sell", "when a sell ≥ $ hits", "Starts when a sell of at least this size happens.", {
+  brick("event", "event", "on_sell", "when a sell ≥ $ hits", "Cloud polling runs about every 5 minutes. Use a Solana mint or Elysium contract; the first poll only baselines recent history.", {
     fields: [num("minUsd", 0, 0), token()],
   }),
   brick("event", "event", "on_volume", "when volume crosses $", "Starts when volume moves from below to at or above the threshold.", {
@@ -218,11 +218,11 @@ const BRICKS: BrickDef[] = [
     fields: [token()],
     output: "number",
   }),
-  brick("crypto", "statement", "prepare_buy", "prepare buy $ of", "Records a buy preview for a person to review. Nothing is signed or sent.", {
+  brick("crypto", "statement", "prepare_buy", "prepare buy $ of", "In a live deployment, queues a buy approval for the token address. Wallet-signed execution is not available yet.", {
     fields: [token()],
     inputs: [input("usd", "number")],
   }),
-  brick("crypto", "statement", "prepare_sell", "prepare sell $ of", "Records a sell preview for a person to review. Nothing is signed or sent.", {
+  brick("crypto", "statement", "prepare_sell", "prepare sell $ of", "In a live deployment, queues a sell approval for the token address. Wallet-signed execution is not available yet.", {
     fields: [token()],
     inputs: [input("usd", "number")],
   }),

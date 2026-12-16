@@ -442,8 +442,27 @@ export async function runProgram(ws: Workspace, event: ProgramEvent, options: Ru
         const field = String(f.token ?? "ANY").trim();
         const token = field === "" || field.toUpperCase() === "ANY" ? (event.token ?? "") : field;
         if (!token) throw new BrickError(block.id, "No token: set one on the brick or use an event that has a token.");
-        // Previews are records only: there is no swap provider, so nothing is built, signed or sent.
-        effects.push({ kind: "tx-preview", blockId: block.id, side: block.type === "prepare_buy" ? "buy" : "sell", token, usd });
+        const side = block.type === "prepare_buy" ? "buy" : "sell";
+        if (settings.liveDataOnly) {
+          const chain = /^0x[a-f\d]{40}$/i.test(token)
+            ? "elysium"
+            : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(token)
+              ? "solana"
+              : null;
+          if (!chain) throw new BrickError(block.id, "Live buy/sell proposals need a token contract or mint address.");
+          if (!event.sourceId) throw new BrickError(block.id, "A stable live trade id is required before creating an approval.");
+          effects.push({
+            kind: "trade-proposal",
+            blockId: block.id,
+            chain,
+            side,
+            token,
+            usd,
+            sourceId: event.sourceId,
+          });
+        } else {
+          effects.push({ kind: "tx-preview", blockId: block.id, side, token, usd });
+        }
         return;
       }
       case "propose_transfer": {

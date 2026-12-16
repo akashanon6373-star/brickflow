@@ -209,6 +209,96 @@ describe("cloud runner", () => {
     expect(cloud.runs[0].receipt.trigger).toMatchObject({ type: "volume", previousVolume: 9000, volume: 11000 });
   });
 
+  it("baselines Elysium trade history, then emits only matching newer trades above the threshold", async () => {
+    const prepareBuy: BlockSpec = {
+      type: "prepare_buy",
+      fields: { token: "ANY" },
+      inputs: { usd: { type: "number", fields: { value: 25 } } },
+    };
+    const workspace = build([[{ type: "on_buy", fields: { token: "0x0000000000000000000000000000000000000001", minUsd: 50 } }, prepareBuy]]);
+    const cloud = memoryCloudStore([deployment(workspace)]);
+    let rows = [
+      { id: "2", isBuy: true, volumeUsd: 100, sender: "0x0000000000000000000000000000000000000002" },
+      { id: "1", isBuy: true, volumeUsd: 100, sender: "0x0000000000000000000000000000000000000003" },
+    ];
+    const opts = options(() => 1);
+    opts.services.pollMontraTrades = async (token) => ({
+      token: token.toLowerCase() as `0x${string}`,
+      poolId: `0x${"0".repeat(64)}` as `0x${string}`,
+      quote: {
+        address: "0x0000000000000000000000000000000000000000",
+        symbol: "HYPE",
+        decimals: 18,
+        usd: 1,
+      },
+      quoteUsd: 1,
+      trades: rows.map((trade) => ({
+        ...trade,
+        quoteAmount: String(BigInt(trade.volumeUsd) * 10n ** 18n),
+        quoteAmountNormalized: trade.volumeUsd,
+        tokenAmount: "1",
+        quoteUsd: 1,
+        txHash: "0x" + "0".repeat(64),
+        block: 1,
+        logIndex: 0,
+      })),
+      cursor: { requestedBefore: null, nextBefore: rows.at(-1)?.id ?? null, latestId: rows[0]?.id ?? null, mayHaveMore: false },
+    });
+
+    expect((await tick(cloud.store, opts)).runs).toHaveLength(0);
+    rows = [
+      { id: "3", isBuy: true, volumeUsd: 100, sender: "0x0000000000000000000000000000000000000004" },
+      { id: "2", isBuy: true, volumeUsd: 100, sender: "0x0000000000000000000000000000000000000002" },
+      { id: "1", isBuy: true, volumeUsd: 100, sender: "0x0000000000000000000000000000000000000003" },
+    ];
+    expect((await tick(cloud.store, opts)).runs).toHaveLength(1);
+    expect(cloud.runs[0].receipt.trigger).toMatchObject({ type: "buy", sourceId: "3" });
+    expect(cloud.tradeApprovals).toMatchObject([
+      { chain: "elysium", side: "buy", token: "0x0000000000000000000000000000000000000001", amountUsd: 25, sourceId: "3" },
+    ]);
+  });
+
+  it("baselines Solana trade history and evaluates only supported SOL-quoted trades", async () => {
+    const mint = "11111111111111111111111111111111";
+    const prepareBuy: BlockSpec = {
+      type: "prepare_buy",
+      fields: { token: "ANY" },
+      inputs: { usd: { type: "number", fields: { value: 25 } } },
+    };
+    const workspace = build([[{ type: "on_buy", fields: { token: mint, minUsd: 50 } }, prepareBuy]]);
+    const cloud = memoryCloudStore([deployment(workspace)]);
+    const opts = options(() => 1, { getToken: async () => ({ ...live, price: 100 }) });
+    const wsol = "So11111111111111111111111111111111111111112";
+    opts.services.pollPumpTrades = async ({ cursor }) => ({
+      mint,
+      network: "mainnet-beta",
+      trades: cursor
+        ? [{
+            signature: "signature",
+            eventIndex: 0,
+            mint,
+            venue: "pump",
+            side: "buy",
+            trader: "11111111111111111111111111111111",
+            quoteMint: wsol,
+            tokenAmount: "1000",
+            quoteAmount: "1000000000",
+            timestamp: "1",
+          }]
+        : [],
+      cursor: { initialized: true, lastSeenSignature: "signature", throughSignature: null, beforeSignature: null },
+      complete: true,
+      rpcReads: 1,
+    });
+
+    expect((await tick(cloud.store, opts)).runs).toHaveLength(0);
+    expect((await tick(cloud.store, opts)).runs).toHaveLength(1);
+    expect(cloud.runs[0].receipt.trigger).toMatchObject({ type: "buy", amountUsd: 100, sourceId: "signature:0" });
+    expect(cloud.tradeApprovals).toMatchObject([
+      { chain: "solana", side: "buy", token: mint, amountUsd: 25, sourceId: "signature:0" },
+    ]);
+  });
+
   it("turns transfer proposals into pending approvals and applies the lower of the two limits", async () => {
     const wallet = Keypair.generate().publicKey.toBase58();
     const spec = TEMPLATES.find((t) => t.id === "buyer-reward-proposal")!.spec;
@@ -293,6 +383,7 @@ describe("integration status and webhooks", () => {
       swaps: "not-configured",
     });
     expect(JSON.stringify(integrations)).not.toMatch(/(?:GROQ_API_KEY|ANTHROPIC_API_KEY|TX_INTENT_SECRET)/);
+    expect(integrations.find((integration) => integration.id === "swaps")?.detail).toMatch(/wallet signing.+not available/i);
   });
 
   it("reports Groq as the active AI provider without exposing configuration keys", () => {

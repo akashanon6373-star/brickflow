@@ -283,6 +283,33 @@ describe("interpreter", () => {
     expect(cloud.effects).toHaveLength(0);
   });
 
+  it("creates a wallet-reviewed trade proposal only for live cloud executions", async () => {
+    const ws = build([[
+      { type: "on_buy", fields: { minUsd: 1, token: "ANY" } },
+      { type: "prepare_buy", fields: { token: "ANY" }, inputs: { usd: { type: "number", fields: { value: 25 } } } },
+    ]]);
+    const event: ProgramEvent = {
+      type: "buy",
+      token: "So11111111111111111111111111111111111111112",
+      amountUsd: 100,
+      sourceId: "pump-signature:0",
+    };
+
+    const live = await run(ws, event, { settings: { liveDataOnly: true } });
+    expect(live.effects).toContainEqual(expect.objectContaining({
+      kind: "trade-proposal",
+      chain: "solana",
+      side: "buy",
+      token: event.token,
+      usd: 25,
+      sourceId: event.sourceId,
+    }));
+
+    const missingAddress = await run(ws, { ...event, token: "BRIK" }, { settings: { liveDataOnly: true } });
+    expect(missingAddress.outcome).toBe("failure");
+    expect(missingAddress.effects).toHaveLength(0);
+  });
+
   it("only fires the targeted event brick when the event names one", async () => {
     const ws = build([
       [{ type: "on_timer" }, log("a")],

@@ -80,6 +80,8 @@ export interface ProgramEvent {
   name?: string;
   /** When set, only this event brick may match (used by schedulers). */
   blockId?: string;
+  /** Stable transaction or trade id used to prevent duplicate live proposals. */
+  sourceId?: string;
   payload?: Record<string, FieldValue>;
   simulated?: boolean;
 }
@@ -158,6 +160,7 @@ export type Effect =
   | { kind: "record"; blockId: string; status: string; note: string }
   | { kind: "webhook"; blockId: string; url: string; delivered: boolean; simulated: boolean }
   | { kind: "tx-preview"; blockId: string; side: "buy" | "sell"; token: string; usd: number }
+  | { kind: "trade-proposal"; blockId: string; chain: "solana" | "elysium"; side: "buy" | "sell"; token: string; usd: number; sourceId: string }
   | { kind: "transfer-proposal"; blockId: string; to: string; sol: number; memo: string }
   | { kind: "agent"; blockId: string; name: string; role: string }
   | { kind: "decision"; blockId: string; agent: string; decision: string; reason: string };

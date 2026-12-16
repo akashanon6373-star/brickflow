@@ -22,6 +22,14 @@
 - Decision: the first volume reading after a deploy never fires; only a later below→above crossing does.
 - Reason: avoids firing immediately on a token whose volume is already above the threshold.
 
+## Trade triggers baseline provider history
+- Decision: the first buy/sell poll only stores a provider cursor; later events must be new and match the configured side and USD threshold.
+- Reason: deploying an automation must not replay old trades into its approval queue.
+
+## Trade reviews use 0.5% max slippage and USD-sized sells
+- Decision: when wallet-signed trade execution is added, reject quotes with more than 0.5% slippage; `prepare_sell` means approximately the configured USD value of tokens, not a percentage of the wallet balance.
+- Reason: the user selected the tighter loss bound and USD-value sell behavior.
+
 ## Replay protection store
 - Decision: nonces go to Supabase (`used_nonces`) when the service key is set, otherwise an in-memory map.
 - Reason: in-memory is only single-use within one server instance.

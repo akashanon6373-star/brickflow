@@ -63,6 +63,24 @@ create table if not exists public.approvals (
   updated_at timestamptz not null default now()
 );
 
+-- Live buy/sell triggers create reviewable proposals; wallet-signed swap execution is not yet available.
+create table if not exists public.trade_approvals (
+  id uuid primary key default gen_random_uuid(),
+  deployment_id uuid not null references public.deployments (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  run_id text not null,
+  block_id text not null,
+  source_id text not null,
+  chain text not null check (chain in ('solana', 'elysium')),
+  side text not null check (side in ('buy', 'sell')),
+  token text not null,
+  amount_usd numeric not null check (amount_usd > 0),
+  status text not null default 'pending' check (status in ('pending', 'confirmed', 'rejected', 'failed')),
+  tx_hash text,
+  created_at timestamptz not null default now(),
+  unique (deployment_id, block_id, source_id)
+);
+
 -- Single-use transaction nonces (replay protection). Server only: no policies, so only the service role can touch it.
 -- Rows are inserted with a one-time expires_at; the app deletes expired rows on each submit
 -- (see purgeExpiredNonces in src/server/cloud/supabase.ts). The index speeds up that purge
@@ -83,6 +101,7 @@ alter table public.deployments enable row level security;
 alter table public.runs enable row level security;
 alter table public.agent_memory enable row level security;
 alter table public.approvals enable row level security;
+alter table public.trade_approvals enable row level security;
 alter table public.used_nonces enable row level security;
 
 create policy "own projects" on public.projects
@@ -101,3 +120,9 @@ create policy "delete own memory" on public.agent_memory for delete using (user_
 create policy "read own approvals" on public.approvals for select using (user_id = auth.uid());
 create policy "decide own approvals" on public.approvals
   for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "read own trade approvals" on public.trade_approvals;
+create policy "read own trade approvals" on public.trade_approvals
+  for select using (user_id = auth.uid());
+
+create index if not exists trade_approvals_user_idx on public.trade_approvals (user_id, status, created_at desc);

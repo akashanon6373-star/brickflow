@@ -27,6 +27,8 @@ function describe(effect: Effect): { kind: string; text: string } {
       return { kind: effect.simulated ? "Webhook · simulated" : "Webhook", text: effect.url };
     case "tx-preview":
       return { kind: "Preview only", text: `${effect.side} $${effect.usd} of ${effect.token} — nothing signed or sent` };
+    case "trade-proposal":
+      return { kind: "Trade approval queued", text: `${effect.side} $${effect.usd} of ${effect.token} on ${effect.chain} — wallet-signed execution is not available yet` };
     case "transfer-proposal":
       return { kind: "Needs approval", text: `${effect.sol} SOL to ${effect.to}${effect.memo ? ` — ${effect.memo}` : ""}` };
     case "agent":

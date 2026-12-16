@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createProject, exportProject } from "@/engine/project";
 import { specToWorkspace, type SpecIssue } from "@/engine/spec";
@@ -11,6 +12,7 @@ import { Program } from "./Bricks";
 import { EXAMPLE_PROMPTS } from "./PromptBox";
 import { ReceiptView } from "./ReceiptView";
 import { SAMPLE_WALLET, sampleEvent, useRun } from "./useRun";
+import { supabaseBrowserClient } from "@/lib/supabase-browser";
 
 interface Loaded {
   name: string;
@@ -85,6 +87,8 @@ export function Builder() {
   const [loaded, setLoaded] = useState<Loaded>(() => fromTemplate(templateId));
   const [prompt, setPrompt] = useState(initialPrompt);
   const [building, setBuilding] = useState(false);
+  const [deploying, setDeploying] = useState(false);
+  const [deploymentMessage, setDeploymentMessage] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [rejected, setRejected] = useState<SpecIssue[]>([]);
   const [event, setEvent] = useState<ProgramEvent>(() => sampleEvent(loaded.workspace));
@@ -154,6 +158,37 @@ export function Builder() {
 
   const patch = (changes: Partial<ProgramEvent>) => setEvent((current) => ({ ...current, ...changes }));
   const errors = issues.filter((issue) => issue.severity === "error");
+  const deploy = async () => {
+    if (deploying || errors.length > 0) return;
+    const client = supabaseBrowserClient();
+    if (!client) {
+      setProblem("Cloud deployment needs Supabase sign-in configuration.");
+      return;
+    }
+    setDeploying(true);
+    setProblem(null);
+    setDeploymentMessage("");
+    try {
+      const { data: sessionData, error: sessionError } = await client.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData.session) {
+        setProblem("Sign in before deploying a cloud program.");
+        router.push("/approvals");
+        return;
+      }
+      const { data, error } = await client
+        .from("deployments")
+        .insert({ name: loaded.name, workspace, transfer_limit_sol: 0.05, preview_limit_usd: 100 })
+        .select("id")
+        .single();
+      if (error) throw error;
+      setDeploymentMessage(`Deployed for scheduled runs. ID: ${data.id}`);
+    } catch (cause) {
+      setProblem(cause instanceof Error ? cause.message : "Could not deploy the cloud program.");
+    } finally {
+      setDeploying(false);
+    }
+  };
 
   return (
     <div className="wrap py-8">
@@ -234,10 +269,18 @@ export function Builder() {
             <button type="button" className="btn btn-sm" onClick={download}>
               Export JSON
             </button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={deploying || errors.length > 0} onClick={() => void deploy()}>
+              {deploying ? "Deploying…" : "Deploy 24/7"}
+            </button>
           </div>
           <div className="dots min-h-72 overflow-x-auto p-5">
             <Program ws={workspace} status={status} />
           </div>
+          {deploymentMessage && (
+            <p role="status" className="mt-4 alert">
+              {deploymentMessage} · <Link href="/approvals" className="underline">Review approvals</Link>
+            </p>
+          )}
           {issues.length > 0 && (
             <ul className="border-t border-rule bg-cream px-5 py-3 text-sm font-bold">
               {issues.map((issue, i) => (

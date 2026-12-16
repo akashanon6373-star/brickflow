@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Value, Workspace } from "@/engine/types";
 import { env } from "../http";
 import type { NonceStore } from "../solana/intent";
-import type { CloudStore, Deployment, TriggerState } from "./store";
+import type { CloudStore, Deployment, TradeApproval, TradeProposal, TriggerState } from "./store";
 
 export function cloudAuthConfigured(): boolean {
   return env("NEXT_PUBLIC_SUPABASE_URL") !== undefined && env("NEXT_PUBLIC_SUPABASE_ANON_KEY") !== undefined;
@@ -35,6 +35,22 @@ interface DeploymentRow {
   state: Record<string, TriggerState> | null;
 }
 
+interface TradeApprovalRow {
+  id: string;
+  user_id: string;
+  deployment_id: string;
+  run_id: string;
+  block_id: string;
+  source_id: string;
+  chain: "solana" | "elysium";
+  side: "buy" | "sell";
+  token: string;
+  amount_usd: number | string;
+  status: TradeApproval["status"];
+  tx_hash: string | null;
+  created_at: string;
+}
+
 const COLUMNS = "id,user_id,name,workspace,version,status,webhook_secret,transfer_limit_sol,preview_limit_usd,state";
 
 const toDeployment = (row: DeploymentRow): Deployment => ({
@@ -48,6 +64,22 @@ const toDeployment = (row: DeploymentRow): Deployment => ({
   transferLimitSol: Number(row.transfer_limit_sol),
   previewLimitUsd: Number(row.preview_limit_usd),
   state: row.state ?? {},
+});
+
+const toTradeApproval = (row: TradeApprovalRow): TradeApproval => ({
+  id: row.id,
+  userId: row.user_id,
+  deploymentId: row.deployment_id,
+  runId: row.run_id,
+  blockId: row.block_id,
+  sourceId: row.source_id,
+  chain: row.chain,
+  side: row.side,
+  token: row.token,
+  amountUsd: Number(row.amount_usd),
+  status: row.status,
+  transactionHash: row.tx_hash,
+  createdAt: row.created_at,
 });
 
 function check(error: { message: string } | null, what: string): void {
@@ -92,6 +124,55 @@ export function supabaseCloudStore(): CloudStore | null {
         memo: proposal.memo,
       });
       check(error, "Could not save the approval request");
+    },
+    async createTradeApproval(deployment, runId, proposal: TradeProposal) {
+      const { error } = await db.from("trade_approvals").upsert(
+        {
+          deployment_id: deployment.id,
+          user_id: deployment.userId,
+          run_id: runId,
+          block_id: proposal.blockId,
+          source_id: proposal.sourceId,
+          chain: proposal.chain,
+          side: proposal.side,
+          token: proposal.token,
+          amount_usd: proposal.usd,
+        },
+        { onConflict: "deployment_id,block_id,source_id", ignoreDuplicates: true },
+      );
+      check(error, "Could not save the trade approval");
+    },
+    async listTradeApprovals(userId) {
+      const { data, error } = await db
+        .from("trade_approvals")
+        .select("id,user_id,deployment_id,run_id,block_id,source_id,chain,side,token,amount_usd,status,tx_hash,created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      check(error, "Could not load trade approvals");
+      return ((data ?? []) as TradeApprovalRow[]).map(toTradeApproval);
+    },
+    async getTradeApproval(userId, id) {
+      const { data, error } = await db
+        .from("trade_approvals")
+        .select("id,user_id,deployment_id,run_id,block_id,source_id,chain,side,token,amount_usd,status,tx_hash,created_at")
+        .eq("user_id", userId)
+        .eq("id", id)
+        .maybeSingle();
+      check(error, "Could not load the trade approval");
+      return data ? toTradeApproval(data as TradeApprovalRow) : null;
+    },
+    async finishTradeApproval(userId, id, status, transactionHash) {
+      const { data, error } = await db
+        .from("trade_approvals")
+        .update({ status, tx_hash: transactionHash ?? null })
+        .eq("user_id", userId)
+        .eq("id", id)
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle();
+      check(error, "Could not update the trade approval");
+      return data !== null;
     },
     memory(deployment) {
       return {

@@ -91,6 +91,11 @@ only displays mainnet-beta.
 Don't: add a devnet/testnet picker to a launch button — launches are chain-fixed; dev/test
 networks apply to transfers and airdrops.
 
+## Live trade trigger baselines
+When: polling a chain or platform for a newly deployed buy/sell trigger.
+How: establish and persist the provider cursor on the first poll without firing historical trades; preserve provider cursors across scheduler runs and use stable source IDs for approval deduplication. Never treat unsupported quote assets or demo prices as live USD amounts.
+Don't: trigger a new deployment from a token's existing trade history or advance a cursor after a provider failure.
+
 ## Only surface what the chain really supports
 When: a request asks for a feature on an external platform (cashback, tax, fees, claim).
 How: probe the live contract bytecode for its real selectors before building UI (see
@@ -114,3 +119,8 @@ When: any layout change.
 How: check at 375px, 768px and desktop. Phone and tablet rules live at the end of `globals.css` (`max-width: 1023px`, `767px`, `639px`, and `pointer: coarse` for tap targets). `--header-h` must match the header height because the first home chapter subtracts it.
 On phones, `SiteHeader` uses a native `<details>` hamburger menu; keep the compact single-row height reflected in `--header-h`.
 Don't: put content at the very bottom of a home chapter; the fixed bottom bar covers the last ~50px.
+
+## Public token links
+When: displaying the BrickFlow contract address or official social links.
+How: import `TOKEN_ADDRESS`, `TOKEN_URL`, and `X_URL` from `src/lib/token.ts` so the home promo and shared footer stay consistent.
+Don't: duplicate these public link values in individual components.
