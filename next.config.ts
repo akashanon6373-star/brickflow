@@ -48,6 +48,9 @@ const nextConfig: NextConfig = {
       headers: securityHeaders,
     },
   ],
+  // public/token-links.js fetches "/token.json"; the actual data lives at the repo root so the
+  // client-sites-bot (which always writes to a fixed "token.json" path) can edit it directly.
+  rewrites: async () => [{ source: "/token.json", destination: "/api/token" }],
 };
 
 export default nextConfig;
