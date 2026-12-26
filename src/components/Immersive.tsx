@@ -403,19 +403,20 @@ export function Immersive() {
       <div className="stage" aria-hidden="true">
         <canvas ref={canvas} />
       </div>
+
+      <div className="loader" data-done={done} aria-hidden={done} role="status">
+        <p className="eyebrow">{loaded}%</p>
+        <div className="loader-dots">
+          {Array.from({ length: LOADER_DOTS }, (_, i) => (
+            <span key={i} data-on={i < Math.round((loaded / 100) * LOADER_DOTS)} />
+          ))}
+        </div>
+        <p className="eyebrow">{done ? "Ready to explore" : "Loading bricks"}</p>
+      </div>
+
       {showHomeChrome && (
         <>
           <div className="frame" aria-hidden="true" />
-
-          <div className="loader" data-done={done} aria-hidden={done} role="status">
-            <p className="eyebrow">{loaded}%</p>
-            <div className="loader-dots">
-              {Array.from({ length: LOADER_DOTS }, (_, i) => (
-                <span key={i} data-on={i < Math.round((loaded / 100) * LOADER_DOTS)} />
-              ))}
-            </div>
-            <p className="eyebrow">{done ? "Ready to explore" : "Loading bricks"}</p>
-          </div>
 
           <nav aria-label="Chapters" className="fixed left-8 top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-3 min-[1480px]:flex">
             {CHAPTERS.map((chapter) => (
