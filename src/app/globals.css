@@ -790,6 +790,12 @@ body:has(.launch-page-shell) > footer {
   padding-inline: 18px;
 }
 
+.launch-ticker-repeat {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
 .launch-ticker-copy b {
   color: var(--on-bright);
   font-size: 0.9rem;

@@ -10,9 +10,13 @@ export default function LaunchPage() {
         <div className="launch-ticker-track" aria-hidden="true">
           {[0, 1].map((copy) => (
             <span className="launch-ticker-copy" key={copy}>
-              <span>Launch through official platforms</span><b>✦</b>
-              <span>Launch on Solana</span><b>✦</b>
-              <span>Review before you sign</span><b>✦</b>
+              {[0, 1, 2, 3].map((repeat) => (
+                <span className="launch-ticker-repeat" key={repeat}>
+                  <span>Launch through official platforms</span><b>✦</b>
+                  <span>Launch on Solana</span><b>✦</b>
+                  <span>Review before you sign</span><b>✦</b>
+                </span>
+              ))}
             </span>
           ))}
         </div>
