@@ -121,7 +121,7 @@ async function dueEvents(
       const threshold = Math.max(0, Number(block.fields.minUsd));
       if (/^0x[a-f\d]{40}$/i.test(token)) {
         if (!services.pollMontraTrades) {
-          skip(block.id, "Elysium trade polling is not configured.");
+          skip(block.id, "EVM trade polling is not configured.");
           continue;
         }
         try {
@@ -168,7 +168,7 @@ async function dueEvents(
             });
           }
         } catch (cause) {
-          skip(block.id, `Elysium trade polling failed: ${cause instanceof Error ? cause.message : String(cause)}`);
+          skip(block.id, `EVM trade polling failed: ${cause instanceof Error ? cause.message : String(cause)}`);
         }
       } else if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(token)) {
         if (!services.pollPumpTrades) {
@@ -208,7 +208,7 @@ async function dueEvents(
           skip(block.id, `Solana trade polling failed: ${cause instanceof Error ? cause.message : String(cause)}`);
         }
       } else {
-        skip(block.id, "Cloud buy/sell triggers need a Solana mint or Elysium token contract address.");
+        skip(block.id, "Cloud buy/sell triggers need a Solana mint or EVM token contract address.");
       }
     }
     // Holder triggers need a chain data provider and do not run in the cloud yet.

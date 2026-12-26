@@ -109,7 +109,7 @@ export function integrationStatus(): Integration[] {
       id: "swaps",
       name: "Buy & sell execution",
       state: "not-configured",
-      detail: "Live Solana and Elysium triggers can create review proposals. Quotes, wallet signing, and transaction verification are not available yet.",
+      detail: "Live Solana triggers can create review proposals. Quotes, wallet signing, and transaction verification are not available yet.",
     },
   ];
 }

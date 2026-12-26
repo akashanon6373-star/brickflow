@@ -175,7 +175,7 @@ describe("cloud runner", () => {
     expect(cloud.runs[0].receipt.trigger).toMatchObject({ type: "volume", previousVolume: 9000, volume: 11000 });
   });
 
-  it("baselines Elysium trade history, then emits only matching newer trades above the threshold", async () => {
+  it("baselines EVM trade history, then emits only matching newer trades above the threshold", async () => {
     const prepareBuy: BlockSpec = {
       type: "prepare_buy",
       fields: { token: "ANY" },
@@ -220,7 +220,7 @@ describe("cloud runner", () => {
     expect((await tick(cloud.store, opts)).runs).toHaveLength(1);
     expect(cloud.runs[0].receipt.trigger).toMatchObject({ type: "buy", sourceId: "3" });
     expect(cloud.tradeApprovals).toMatchObject([
-      { chain: "elysium", side: "buy", token: "0x0000000000000000000000000000000000000001", amountUsd: 25, sourceId: "3" },
+      { chain: "evm", side: "buy", token: "0x0000000000000000000000000000000000000001", amountUsd: 25, sourceId: "3" },
     ]);
   });
 

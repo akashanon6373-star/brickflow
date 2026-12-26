@@ -445,7 +445,7 @@ export async function runProgram(ws: Workspace, event: ProgramEvent, options: Ru
         const side = block.type === "prepare_buy" ? "buy" : "sell";
         if (settings.liveDataOnly) {
           const chain = /^0x[a-f\d]{40}$/i.test(token)
-            ? "elysium"
+            ? "evm"
             : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(token)
               ? "solana"
               : null;

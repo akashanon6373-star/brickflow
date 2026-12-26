@@ -34,7 +34,7 @@ export interface TradeApproval {
   runId: string;
   blockId: string;
   sourceId: string;
-  chain: "solana" | "elysium";
+  chain: "solana" | "evm";
   side: "buy" | "sell";
   token: string;
   amountUsd: number;

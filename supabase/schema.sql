@@ -71,7 +71,7 @@ create table if not exists public.trade_approvals (
   run_id text not null,
   block_id text not null,
   source_id text not null,
-  chain text not null check (chain in ('solana', 'elysium')),
+  chain text not null check (chain in ('solana', 'evm')),
   side text not null check (side in ('buy', 'sell')),
   token text not null,
   amount_usd numeric not null check (amount_usd > 0),

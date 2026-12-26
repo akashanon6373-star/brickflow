@@ -59,10 +59,10 @@ const token = () => text("token", "ANY");
 
 const BRICKS: BrickDef[] = [
   // Events
-  brick("event", "event", "on_buy", "when a buy ≥ $ hits", "Cloud polling runs about every 5 minutes. Use a Solana mint or Elysium contract; the first poll only baselines recent history.", {
+  brick("event", "event", "on_buy", "when a buy ≥ $ hits", "Cloud polling runs about every 5 minutes. Use a Solana mint; the first poll only baselines recent history.", {
     fields: [num("minUsd", 0, 0), token()],
   }),
-  brick("event", "event", "on_sell", "when a sell ≥ $ hits", "Cloud polling runs about every 5 minutes. Use a Solana mint or Elysium contract; the first poll only baselines recent history.", {
+  brick("event", "event", "on_sell", "when a sell ≥ $ hits", "Cloud polling runs about every 5 minutes. Use a Solana mint; the first poll only baselines recent history.", {
     fields: [num("minUsd", 0, 0), token()],
   }),
   brick("event", "event", "on_volume", "when volume crosses $", "Starts when volume moves from below to at or above the threshold.", {

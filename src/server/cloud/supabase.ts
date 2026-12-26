@@ -42,7 +42,7 @@ interface TradeApprovalRow {
   run_id: string;
   block_id: string;
   source_id: string;
-  chain: "solana" | "elysium";
+  chain: "solana" | "evm";
   side: "buy" | "sell";
   token: string;
   amount_usd: number | string;
