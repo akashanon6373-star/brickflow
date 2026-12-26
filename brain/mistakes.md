@@ -59,3 +59,9 @@
 - Cause: stale Turbopack cache under `.next/dev` (seen 2026-10-13 after running `next build` while the dev server was up).
 - Fix: `experimental.turbopackFileSystemCacheForDev: false` in `next.config.ts`. If styles still look stale, stop the dev server, delete `.next/dev`, and start it again.
 - Status: Mitigated
+
+## Launches ignored SOLANA_RPC_URL
+- Problem: `prepareLaunch` requests `mainnet-beta` explicitly, and any explicit cluster used the rate-limited public endpoint even when a dedicated RPC was configured for it.
+- Fix: `getSolanaConfig` uses `SOLANA_RPC_URL` whenever the requested cluster equals `SOLANA_CLUSTER`; other clusters still use their public endpoint.
+- Status: Resolved
+- Files: `src/server/solana/config.ts`

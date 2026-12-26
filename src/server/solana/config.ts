@@ -18,17 +18,14 @@ export interface SolanaConfig {
 }
 
 export function getSolanaConfig(override?: Cluster): SolanaConfig {
-  // With an override (a user-picked launch network) the RPC comes from the public
-  // endpoint for that cluster; the genesis-hash check below still proves the endpoint
-  // really is that network. The env RPC applies only to the configured default cluster.
-  const requested = override ?? env("SOLANA_CLUSTER") ?? "devnet";
+  // The env RPC belongs to the configured cluster, so it is used whenever that cluster is the
+  // one requested, including by an explicit override. Any other cluster uses its public
+  // endpoint; the genesis-hash check below still proves the endpoint really is that network.
+  const configured = env("SOLANA_CLUSTER") ?? "devnet";
+  const requested = override ?? configured;
   const cluster = (CLUSTERS as readonly string[]).includes(requested) ? (requested as Cluster) : "devnet";
-  const rpcUrl =
-    override === undefined
-      ? env("SOLANA_RPC_URL") ?? (cluster === "localnet" ? "http://127.0.0.1:8899" : clusterApiUrl(cluster))
-      : cluster === "localnet"
-        ? "http://127.0.0.1:8899"
-        : clusterApiUrl(cluster);
+  const defaultRpcUrl = cluster === "localnet" ? "http://127.0.0.1:8899" : clusterApiUrl(cluster);
+  const rpcUrl = requested === configured ? env("SOLANA_RPC_URL") ?? defaultRpcUrl : defaultRpcUrl;
   const cap = Number(env("SOLANA_MAX_TX_SOL") ?? DEFAULT_MAX_TX_SOL);
   const secret = env("TX_INTENT_SECRET");
 

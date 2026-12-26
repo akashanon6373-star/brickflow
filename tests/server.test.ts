@@ -97,6 +97,15 @@ describe("solana configuration", () => {
     expect(getSolanaConfig().locked).toBeUndefined();
   });
 
+  it("uses the configured RPC when the configured cluster is requested explicitly, as launches do", () => {
+    const rpc = "https://rpc.example.com";
+    vi.stubEnv("SOLANA_CLUSTER", "mainnet-beta");
+    vi.stubEnv("SOLANA_RPC_URL", rpc);
+    expect(getSolanaConfig().rpcUrl).toBe(rpc);
+    expect(getSolanaConfig("mainnet-beta").rpcUrl).toBe(rpc);
+    expect(getSolanaConfig("devnet").rpcUrl).toBe("https://api.devnet.solana.com");
+  });
+
   it("rejects unknown clusters, bad limits and short secrets", () => {
     vi.stubEnv("SOLANA_CLUSTER", "mainnet");
     expect(getSolanaConfig().locked).toMatch(/not one of/);
