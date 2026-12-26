@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TOKEN_ADDRESS, TOKEN_URL, X_URL } from "@/lib/token";
+import { TOKEN_URL, X_URL } from "@/lib/token";
 import { Mascot } from "./Mascot";
 
 const COLUMNS = [
@@ -37,15 +37,6 @@ export function SiteFooter() {
         </div>
         <div>
           <p className="eyebrow">BRICKFLOW token · Elysium</p>
-          <p className="mt-3 text-xs font-bold uppercase tracking-wider text-muted">Contract address</p>
-          <a
-            href={TOKEN_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mono mt-1 block break-all text-xs leading-relaxed hover:underline"
-          >
-            {TOKEN_ADDRESS}
-          </a>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-bold">
             <a href={TOKEN_URL} target="_blank" rel="noopener noreferrer" className="hover:underline">
               View on Montra
