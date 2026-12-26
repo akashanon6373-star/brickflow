@@ -76,7 +76,7 @@ Don't: call `specToWorkspace` with random ids in a server component.
 
 ## 3D scene
 When: changing the site backdrop.
-How: `Immersive.tsx` is mounted from the root layout; three.js is loaded with a dynamic import inside the effect, bricks are one InstancedMesh, and scroll progress drives both the build and the camera. Home-only navigation and overlays are hidden on other routes. Keep page surfaces translucent so the scene remains visible. Dispose everything in the cleanup.
+How: `Immersive.tsx` is mounted from the root layout; three.js is loaded with a dynamic import inside the effect, bricks are one InstancedMesh, and scroll progress takes the tower apart (whole at the top of the page, open by `SPREAD_END`) to reveal the Solana mark from `solanaLogo.ts`. The camera always aims at `CENTRE_Y` so the tower stays centred. Home-only navigation and overlays are hidden on other routes. Keep page surfaces translucent so the scene remains visible. Dispose everything in the cleanup.
 Don't: import three at module top level (it would land in every page bundle), or leave the loader up if WebGL fails.
 
 ## Cluster-aware tx flows

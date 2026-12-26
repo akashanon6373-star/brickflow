@@ -65,3 +65,10 @@
 - Fix: `getSolanaConfig` uses `SOLANA_RPC_URL` whenever the requested cluster equals `SOLANA_CLUSTER`; other clusters still use their public endpoint.
 - Status: Resolved
 - Files: `src/server/solana/config.ts`
+
+## Preloader stuck at 0% on localhost
+- Problem: the page stays on "Loading bricks 0%" with no console error, though every script returns 200.
+- Cause: a wedged `next dev` process. In dev, React only starts after the live-reload socket (`/_next/hmr`) answers, so nothing in `Immersive.tsx` runs, including its 6s fallback.
+- Fix: restart the dev server. `.loader` also has a CSS-only failsafe that lifts it after 9s without JavaScript.
+- Status: Mitigated
+- Files: `src/app/globals.css`

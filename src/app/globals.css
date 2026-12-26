@@ -589,6 +589,18 @@ button.pill:hover {
     visibility 500ms ease;
 }
 
+/* Lifts the loading screen even if the page's JavaScript never starts. */
+@keyframes loader-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.loader {
+  animation: loader-failsafe 500ms ease 9s forwards;
+}
+
 .loader[data-done="true"] {
   opacity: 0;
   visibility: hidden;
