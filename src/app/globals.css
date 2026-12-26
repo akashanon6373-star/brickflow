@@ -1,31 +1,33 @@
 @import "tailwindcss";
 
 :root {
-  /* Dark "control room" theme: pale periwinkle on deep navy, hairline rules, cut corners. */
+  /* Dark crypto theme: electric cyan and violet on deep space navy. */
   --ink: #ffffff;
-  --paper: #020a18;
-  --cream: rgba(8, 18, 38, 0.78);
-  --amber: #cdd6ff;
+  --paper: #06061a;
+  --cream: rgba(12, 14, 40, 0.8);
+  --amber: #00d4ff;
   --lime: #5fe38d;
-  --muted: #c2cbee;
-  --rule: rgba(205, 214, 255, 0.2);
-  --rule-strong: rgba(205, 214, 255, 0.45);
+  --muted: #9aa3c4;
+  --rule: rgba(255, 255, 255, 0.08);
+  --rule-strong: rgba(255, 255, 255, 0.16);
   /* Text and outlines on top of bright fills (buttons, bricks, tags). */
-  --on-bright: #050b1a;
+  --on-bright: #06061a;
   --line: 1px;
   --cut: 10px;
   --header-h: 58px;
 
   /* One colour per brick category. */
   --cat-event: #ffb62e;
-  --cat-logic: #a88cff;
-  --cat-data: #5cc6ff;
-  --cat-agent: #ff8cc2;
+  --cat-logic: #a855f7;
+  --cat-data: #00d4ff;
+  --cat-agent: #f472b6;
   --cat-crypto: #5fe38d;
   --cat-action: #ff9466;
 
-  --ok: #9be7a8;
-  --bad: #ff7a8a;
+  --ok: #5fe38d;
+  --bad: #ff5c7a;
+  --glow-cyan: rgba(0, 212, 255, 0.5);
+  --glow-violet: rgba(168, 85, 247, 0.35);
 }
 
 @theme inline {
@@ -210,61 +212,14 @@ body {
 /* ---------- Surfaces ---------- */
 
 .card {
-  background: rgba(5, 11, 28, 0.72);
+  background: rgba(12, 14, 40, 0.72);
   border: var(--line) solid var(--rule);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
 
 .card-cream {
-  background: rgba(14, 26, 52, 0.68);
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 11px 18px;
-  font-family: var(--font-code), ui-monospace, monospace;
-  font-weight: 700;
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  line-height: 1.2;
-  color: var(--ink);
-  background: rgba(205, 214, 255, 0.07);
-  border: var(--line) solid var(--rule-strong);
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-  cursor: pointer;
-  transition:
-    background 140ms ease,
-    color 140ms ease;
-  white-space: nowrap;
-}
-
-.btn:hover {
-  background: rgba(205, 214, 255, 0.18);
-}
-
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: var(--amber);
-  color: var(--on-bright);
-  border-color: var(--amber);
-}
-
-.btn-primary:hover {
-  background: #ffffff;
-}
-
-.btn-sm {
-  padding: 8px 12px;
-  font-size: 0.66rem;
-  --cut: 7px;
+  background: rgba(16, 18, 48, 0.72);
 }
 
 .pill {
@@ -278,8 +233,8 @@ body {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink);
-  background: rgba(205, 214, 255, 0.05);
-  border: var(--line) solid var(--rule);
+  background: rgba(255, 255, 255, 0.03);
+  border: var(--line) solid var(--rule-strong);
 }
 
 button.pill {
@@ -294,14 +249,15 @@ button.pill {
 button.pill {
   color: #ffffff;
   font-weight: 600;
-  background: rgba(3, 7, 23, 0.88);
+  background: rgba(6, 6, 26, 0.9);
   border-color: var(--rule-strong);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 212, 255, 0.08);
 }
 
 button.pill:hover {
   background: rgba(24, 40, 92, 0.95);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), 0 0 16px rgba(0, 212, 255, 0.12);
 }
 
 .tag {
@@ -338,18 +294,20 @@ button.pill:hover {
   padding: 10px 12px;
   font: inherit;
   color: var(--ink);
-  background: rgba(2, 10, 24, 0.7);
+  background: rgba(6, 6, 26, 0.6);
   border: var(--line) solid var(--rule-strong);
+  border-radius: 8px;
 }
 
 .field::placeholder {
-  color: #5f6b8f;
+  color: #4a5278;
 }
 
 .alert {
   border: 1px solid var(--bad);
-  background: rgba(255, 122, 138, 0.1);
+  background: rgba(255, 92, 122, 0.08);
   padding: 16px;
+  border-radius: 8px;
 }
 
 /* ---------- Bricks ---------- */
@@ -509,11 +467,12 @@ button.pill:hover {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  /* Deep navy with a single electric-blue glow low behind the scene, like light on a horizon. */
+  /* Deep space navy with a cyan-to-violet horizon glow. */
   background:
-    radial-gradient(ellipse 55% 38% at 50% 58%, rgba(30, 120, 255, 0.55), transparent 72%),
-    radial-gradient(ellipse 90% 30% at 50% 100%, rgba(20, 90, 230, 0.35), transparent 75%),
-    linear-gradient(180deg, #05081c 0%, #070d2b 50%, #040716 100%);
+    radial-gradient(ellipse 60% 42% at 50% 56%, rgba(0, 212, 255, 0.35), transparent 68%),
+    radial-gradient(ellipse 55% 36% at 30% 62%, rgba(168, 85, 247, 0.22), transparent 65%),
+    radial-gradient(ellipse 55% 36% at 70% 62%, rgba(0, 212, 255, 0.18), transparent 65%),
+    linear-gradient(180deg, #06061a 0%, #0a0a2e 50%, #06061a 100%);
 }
 
 /* Darkens only the bottom edge, behind the bottom bar. */
@@ -570,7 +529,7 @@ button.pill:hover {
   position: absolute;
   inset: -70px -10px;
   z-index: -1;
-  background: radial-gradient(ellipse 62% 58% at 50% 50%, rgba(3, 7, 23, 0.96), rgba(3, 7, 23, 0.54) 55%, transparent 80%);
+  background: radial-gradient(ellipse 62% 58% at 50% 50%, rgba(6, 6, 26, 0.98), rgba(6, 6, 26, 0.6) 55%, transparent 80%);
   pointer-events: none;
 }
 
