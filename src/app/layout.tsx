@@ -11,6 +11,7 @@ const display = Space_Grotesk({ variable: "--font-display", subsets: ["latin"] }
 const code = JetBrains_Mono({ variable: "--font-code", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://brickflow.fun"),
   title: { default: "BrickFlow — Build your crypto logic. Brick by brick.", template: "%s · BrickFlow" },
   description:
     "Snap together event, logic, agent and action bricks to build crypto automations and AI agents on Solana and Elysium. No code, no seed phrases.",

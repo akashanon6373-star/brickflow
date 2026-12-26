@@ -22,8 +22,8 @@ interface MontraOptions {
   configs: MontraRow[];
 }
 
-/** Fixed Pump.fun terms: they never change, so they are shown statically. */
-const SOLANA_OPTIONS = ["Token-2022", "6 decimals", "No initial buy", "Mainnet-beta"];
+/** Fixed Minepad terms: they never change, so they are shown statically. */
+const SOLANA_OPTIONS = ["Bonding curve", "Optional initial buy", "Graduates to Meteora", "Mainnet-beta"];
 
 export function Launchpad() {
   const [network, setNetwork] = useState<"solana" | "elysium">("solana");
@@ -90,7 +90,7 @@ export function Launchpad() {
           <span className="launch-network-copy">
             <span className="eyebrow">Chain 01</span>
             <strong>Solana</strong>
-            <small>Pump.fun · Token-2022 · SPL</small>
+            <small>Minepad · bonding curve · SPL</small>
             <span className="launch-network-options">
               {SOLANA_OPTIONS.map((option) => (
                 <span key={option} className="launch-network-option-pill">{option}</span>

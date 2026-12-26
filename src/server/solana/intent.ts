@@ -5,15 +5,11 @@ import { Transaction } from "@solana/web3.js";
 export const INTENT_TTL_MS = 60_000;
 
 export interface LaunchMeta {
-  platform: "pump.fun";
+  platform: "minepad";
   payer: string;
   mint: string;
   name: string;
   symbol: string;
-  uri: string;
-  /** Creator fee rate in basis points (0 = Pump.fun's default schedule). */
-  creatorFeeBps?: number;
-  holderReward?: boolean;
 }
 
 export interface TransferMeta {

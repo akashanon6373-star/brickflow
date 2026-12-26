@@ -1,6 +1,4 @@
-import BN from "bn.js";
-import { getMint, getTokenMetadata, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
-import { bondingCurvePda, PUMP_PROGRAM_ID, PUMP_SDK } from "@pump-fun/pump-sdk";
+import bs58 from "bs58";
 import {
   Keypair,
   LAMPORTS_PER_SOL,
@@ -14,6 +12,7 @@ import {
 import { fail } from "../http";
 import { getConnection, getSolanaConfig, resolveCluster, requireIntentSecret, type SolanaConfig } from "./config";
 import { hashMessage, INTENT_TTL_MS, openIntent, sealIntent, verifySigned, type IntentBody, type LaunchMeta, type NonceStore } from "./intent";
+import { minepadLaunch, minepadSend, minepadTokenUrl } from "./minepad";
 
 export interface Simulation {
   ok: boolean;
@@ -88,6 +87,51 @@ async function finish(
   };
 }
 
+/**
+ * Like `finish`, but for a transaction a third party (Minepad) already fully built. Nothing is
+ * added or signed here; the transaction's existing instructions and any signatures already
+ * baked in by that party pass through untouched. Only the wallet's own signature is still missing.
+ */
+async function finishExternal(
+  connection: Connection,
+  config: SolanaConfig,
+  payer: PublicKey,
+  transaction: Transaction,
+  body: IntentBody,
+  review: Prepared["review"],
+  warnings: string[],
+): Promise<Prepared> {
+  const secret = requireIntentSecret(config);
+  const message = transaction.compileMessage();
+  const [fee, balance, simulated] = await Promise.all([
+    connection.getFeeForMessage(message, "confirmed"),
+    connection.getBalance(payer, "confirmed"),
+    connection.simulateTransaction(new VersionedTransaction(message), { sigVerify: false, commitment: "confirmed" }),
+  ]);
+  const feeLamports = fee.value ?? 5000;
+  const simulation: Simulation = {
+    ok: simulated.value.err === null,
+    error: simulated.value.err === null ? null : JSON.stringify(simulated.value.err),
+    logs: simulated.value.logs ?? [],
+    unitsConsumed: simulated.value.unitsConsumed ?? null,
+  };
+  if (balance < feeLamports) {
+    warnings.push(`This wallet has ${sol(balance)} SOL, which may not cover network fees.`);
+  }
+  if (config.cluster === "mainnet-beta") warnings.unshift("This uses real SOL on mainnet and cannot be undone.");
+
+  return {
+    transaction: simulation.ok
+      ? transaction.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64")
+      : null,
+    intent: simulation.ok ? sealIntent(transaction.serializeMessage(), config.cluster, body, secret) : null,
+    expiresInSeconds: INTENT_TTL_MS / 1000,
+    simulation,
+    review: { network: config.cluster, ...review, feeSol: sol(feeLamports), balanceSol: sol(balance) },
+    warnings,
+  };
+}
+
 export async function prepareTransfer(input: { from: unknown; to: unknown; sol: unknown; cluster?: unknown }): Promise<Prepared> {
   // Transfers work on any configured network, so a user-picked dev/test cluster is honoured.
   // Mainnet is still gated behind the two-setting lock inside resolveCluster.
@@ -123,93 +167,95 @@ export async function prepareTransfer(input: { from: unknown; to: unknown; sol: 
 
 export interface LaunchInput {
   payer: unknown;
-  mint: unknown;
   name: unknown;
   symbol: unknown;
-  uri: unknown;
-  /** Optional creator fee rate in basis points (0 = Pump.fun's default schedule). */
-  creatorFeeBps?: unknown;
+  /** Square logo as a data URL (e.g. from a FileReader); Minepad takes it inline, no pre-upload step. */
+  tokenLogo: unknown;
+  description?: unknown;
+  twitter?: unknown;
+  website?: unknown;
+  /** Optional SOL the creator buys at launch, 0 to 5. */
+  devBuySol?: unknown;
+}
+
+export interface LaunchPrepared {
+  mint: string;
+  /** One `Prepared` per Minepad transaction, in the order they must be signed and sent. */
+  transactions: Prepared[];
 }
 
 /**
- * Builds the official Pump.fun create_v2 transaction for the connected wallet to sign.
- * Pump.fun only deploys on mainnet-beta, so the launch is always sealed for mainnet and the
- * mainnet lock is re-asserted here regardless of the configured default cluster.
+ * Calls Minepad's launchpad API to build the coin's unsigned transactions, then seals each one
+ * for the connected wallet to review and sign. Minepad only deploys on mainnet-beta, so the
+ * launch is always sealed for mainnet regardless of the configured default cluster.
  */
-export async function prepareLaunch(input: LaunchInput): Promise<Prepared> {
+export async function prepareLaunch(input: LaunchInput): Promise<LaunchPrepared> {
   const config = resolveCluster("mainnet-beta");
   const connection = await getConnection(config);
   const payer = publicKey(input.payer, "payer");
-  const mint = publicKey(input.mint, "mint");
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const symbol = typeof input.symbol === "string" ? input.symbol.trim() : "";
-  const uri = typeof input.uri === "string" ? input.uri.trim() : "";
+  const tokenLogo = typeof input.tokenLogo === "string" ? input.tokenLogo : "";
+  const description = typeof input.description === "string" ? input.description.trim() : "";
+  const twitter = typeof input.twitter === "string" ? input.twitter.trim() : "";
+  const website = typeof input.website === "string" ? input.website.trim() : "";
+  const devBuySol = typeof input.devBuySol === "number" && Number.isFinite(input.devBuySol) ? input.devBuySol : 0;
+
   if (name.length < 1 || name.length > 32) fail(400, "The name must be 1 to 32 characters.");
-  if (!/^[A-Za-z0-9]{1,13}$/.test(symbol)) fail(400, "The Pump.fun ticker must be 1 to 13 letters or numbers.");
-  if (uri.length < 1 || uri.length > 200 || !/^(https:\/\/|ipfs:\/\/)\S+$/.test(uri)) {
-    fail(400, "Upload your Pump.fun metadata first; the metadata URI must be HTTPS or IPFS and at most 200 characters.");
-  }
-  if (mint.equals(payer)) fail(400, "The token mint must be a new wallet-generated key.");
+  if (!/^[A-Za-z0-9]{1,13}$/.test(symbol)) fail(400, "The Minepad ticker must be 1 to 13 letters or numbers.");
+  if (!/^data:image\/(png|jpe?g|gif|webp);base64,/.test(tokenLogo)) fail(400, "Choose a square token logo image (PNG, JPG, GIF or WebP).");
+  if (tokenLogo.length > 4_200_000) fail(400, "The token logo must be about 3 MB or smaller.");
+  if (description.length > 1000) fail(400, "The description is too long.");
+  if (devBuySol < 0 || devBuySol > 5) fail(400, '"devBuySol" must be 0 to 5 SOL.');
 
-  // The creator fee is the one live, user-settable Pump.fun launch option. Cashback coins can
-  // no longer be created on-chain, so the param is fixed false; we only surface what is real.
-  const creatorFeeBps =
-    typeof input.creatorFeeBps === "number" && Number.isInteger(input.creatorFeeBps)
-      ? input.creatorFeeBps
-      : 0;
-  if (creatorFeeBps < 0 || creatorFeeBps > 10000) fail(400, "The creator fee must be 0 to 100%.");
-
-  const existingMint = await connection.getAccountInfo(mint, "confirmed");
-  if (existingMint) fail(400, "This mint already exists. Prepare again to generate a fresh mint.");
-
-  const createInstruction = await PUMP_SDK.createV2Instruction({
-    mint,
-    name,
-    symbol,
-    uri,
-    creator: payer,
-    user: payer,
-    mayhemMode: false,
-    cashback: false,
-    holderReward: false,
-    ...(creatorFeeBps > 0 ? { creatorFeeBps: new BN(creatorFeeBps) } : {}),
+  const { mint, poolTxs } = await minepadLaunch({
+    tokenName: name,
+    tokenSymbol: symbol,
+    tokenLogo,
+    description,
+    ...(twitter ? { twitter } : {}),
+    ...(website ? { website } : {}),
+    ...(devBuySol > 0 ? { devBuySol } : {}),
+    userWallet: payer.toBase58(),
   });
-  const warnings = [
-    "Pump.fun sets the token supply, decimals and bonding-curve terms. This flow does not include an initial buy.",
-    "Creator fee: " + (creatorFeeBps > 0 ? `${(creatorFeeBps / 100).toString()}% per trade goes to the creator.` : "default Pump.fun schedule."),
-    "Your mint key signs locally in this browser; BrickFlow never receives its secret key.",
+
+  const meta: LaunchMeta = { platform: "minepad", payer: payer.toBase58(), mint, name, symbol };
+  const baseWarnings = [
+    "Minepad sets the token supply and bonding-curve terms. Review every step below before signing.",
+    "Your wallet signs locally in your browser; BrickFlow never sees its secret key.",
     "Creating a token may be regulated where you live. Check your local laws; this is not legal advice.",
   ];
-  const meta: LaunchMeta = {
-    platform: "pump.fun",
-    payer: payer.toBase58(),
-    mint: mint.toBase58(),
-    name,
-    symbol,
-    uri,
-    ...(creatorFeeBps > 0 ? { creatorFeeBps } : {}),
-  };
-  return finish(
-    connection,
-    config,
-    payer,
-    [createInstruction],
-    [],
-    { kind: "launch", meta },
-    {
-      platform: "Pump.fun",
-      network: config.cluster,
-      name,
-      symbol,
-      metadataUri: uri,
-      mintAddress: meta.mint,
-      tokenStandard: "Pump.fun Token-2022",
-      creatorFee: creatorFeeBps > 0 ? `${(creatorFeeBps / 100).toString()}%` : "default",
-      initialBuy: "None",
-    },
-    warnings,
-    0,
-  );
+
+  const transactions: Prepared[] = [];
+  for (const [index, encoded] of poolTxs.entries()) {
+    let transaction: Transaction;
+    try {
+      transaction = Transaction.from(Buffer.from(encoded, "base64"));
+    } catch {
+      fail(502, "Minepad returned a transaction that could not be read.");
+    }
+    transactions.push(
+      await finishExternal(
+        connection,
+        config,
+        payer,
+        transaction,
+        { kind: "launch", meta },
+        {
+          platform: "Minepad",
+          network: config.cluster,
+          step: `${index + 1} of ${poolTxs.length}`,
+          name,
+          symbol,
+          mintAddress: mint,
+          initialBuy: devBuySol > 0 ? `${devBuySol} SOL` : "None",
+        },
+        index === 0 ? baseWarnings : [],
+      ),
+    );
+  }
+
+  return { mint, transactions };
 }
 
 export async function submitSigned(input: { signedTransaction: string; intent: string }, nonces: NonceStore) {
@@ -221,6 +267,16 @@ export async function submitSigned(input: { signedTransaction: string; intent: s
     nonces,
   });
   if (!verified.ok) fail(400, verified.error);
+
+  if (verified.payload.kind === "launch" && verified.payload.meta.platform === "minepad") {
+    await minepadSend(input.signedTransaction);
+    // The transaction's own first signature is its on-chain id, independent of Minepad's
+    // response shape, since Solana signatures are deterministic over the signed message bytes.
+    const transaction = Transaction.from(verified.raw);
+    const signatureBytes = transaction.signature;
+    if (!signatureBytes) fail(502, "The signed transaction is missing its signature.");
+    return { signature: bs58.encode(signatureBytes), kind: verified.payload.kind, status: "sent" as const };
+  }
 
   let signature: string;
   try {
@@ -254,13 +310,17 @@ export interface Check {
   actual: string;
 }
 
-/** Confirms the Pump.fun mint metadata and bonding-curve account against the reviewed launch. */
+/**
+ * Confirms a signed step of a Minepad launch against the chain. Minepad doesn't publish its
+ * on-chain program id or token decimals, so this checks what every Solana transaction and SPL
+ * mint can be checked for generically, not Minepad-specific account layouts.
+ */
 export async function verifyLaunch(input: { signature: string; intent: string }) {
   const config = getSolanaConfig();
   const connection = await getConnection(config);
   const payload = openIntent(input.intent, requireIntentSecret(config));
-  if (!payload || payload.kind !== "launch" || payload.cluster !== config.cluster || payload.meta.platform !== "pump.fun") {
-    fail(400, "This Pump.fun launch was not prepared by this server on this network.");
+  if (!payload || payload.kind !== "launch" || payload.cluster !== config.cluster || payload.meta.platform !== "minepad") {
+    fail(400, "This Minepad launch was not prepared by this server on this network.");
   }
   const meta = payload.meta;
   const status = await signatureStatus(connection, input.signature);
@@ -280,22 +340,10 @@ export async function verifyLaunch(input: { signature: string; intent: string })
     transaction ? hashMessage(transaction.transaction.message.serialize()) : "(not available)",
   );
   check("transaction includes reviewed mint and payer", "yes", keys.includes(meta.mint) && keys.includes(meta.payer) ? "yes" : "no");
-  check(
-    "transaction calls Pump.fun",
-    PUMP_PROGRAM_ID.toBase58(),
-    keys.includes(PUMP_PROGRAM_ID.toBase58()) ? PUMP_PROGRAM_ID.toBase58() : "not found",
-  );
 
   try {
-    const mint = await getMint(connection, mintKey, "confirmed", TOKEN_2022_PROGRAM_ID);
-    check("mint uses 6 decimals", "6", String(mint.decimals));
-    check("mint has supply", "above zero", mint.supply > 0n ? "above zero" : "zero");
-    const metadata = await getTokenMetadata(connection, mintKey, "confirmed", TOKEN_2022_PROGRAM_ID);
-    check("name", meta.name, metadata?.name ?? "(missing)");
-    check("symbol", meta.symbol, metadata?.symbol ?? "(missing)");
-    check("metadata link", meta.uri, metadata?.uri ?? "(missing)");
-    const curve = await connection.getAccountInfo(bondingCurvePda(mintKey), "confirmed");
-    check("Pump.fun bonding curve exists", PUMP_PROGRAM_ID.toBase58(), curve?.owner.toBase58() ?? "(missing)");
+    const mintAccount = await connection.getAccountInfo(mintKey, "confirmed");
+    check("mint account exists", "yes", mintAccount ? "yes" : "no");
   } catch (cause) {
     check("mint can be read from the chain", "yes", `no (${cause instanceof Error ? cause.name : "error"})`);
   }
@@ -306,7 +354,7 @@ export async function verifyLaunch(input: { signature: string; intent: string })
     error: null,
     checks,
     mint: meta.mint,
-    launchUrl: `https://pump.fun/coin/${meta.mint}`,
+    launchUrl: minepadTokenUrl(meta.mint),
   };
 }
 

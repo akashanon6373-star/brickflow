@@ -47,8 +47,8 @@ export function SiteFooter() {
             Soon
           </p>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-bold">
-            <a data-link="pumpfun" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
-              Pump.fun
+            <a data-link="minepad" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Minepad
             </a>
             <a data-link="jupiter" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
               Jupiter
