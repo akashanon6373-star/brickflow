@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { TOKEN_URL, X_URL } from "@/lib/token";
 import { Mascot } from "./Mascot";
 
 const COLUMNS = [
@@ -27,7 +26,9 @@ export function SiteFooter() {
         <div>
           <div className="flex items-center gap-2 font-bold tracking-[0.08em]">
             <Mascot size={30} />
-            BRICKFLOW
+            <span data-name suppressHydrationWarning>
+              BRICKFLOW
+            </span>
           </div>
           <p className="mt-3 max-w-md text-sm font-medium text-muted">
             A visual studio for crypto automations and AI agents across Solana and Elysium. Test runs use simulated events
@@ -36,13 +37,39 @@ export function SiteFooter() {
           </p>
         </div>
         <div>
-          <p className="eyebrow">BRICKFLOW token · Elysium</p>
+          <p className="eyebrow">
+            <span data-name suppressHydrationWarning>
+              BRICKFLOW
+            </span>{" "}
+            token
+          </p>
+          <p className="mt-2 font-mono text-xs font-bold" data-ca-short suppressHydrationWarning>
+            Soon
+          </p>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-bold">
-            <a href={TOKEN_URL} target="_blank" rel="noopener noreferrer" className="hover:underline">
-              View on Montra
+            <a data-link="pumpfun" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Pump.fun
             </a>
-            <a href={X_URL} target="_blank" rel="noopener noreferrer" className="hover:underline">
+            <a data-link="jupiter" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Jupiter
+            </a>
+            <a data-link="uniswap" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Uniswap
+            </a>
+            <a data-link="pancakeswap" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              PancakeSwap
+            </a>
+            <a data-link="dexscreener" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              DexScreener
+            </a>
+            <a data-link="x" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
               Follow on X
+            </a>
+            <a data-link="telegram" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Telegram
+            </a>
+            <a data-link="website" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Website
             </a>
           </div>
         </div>
