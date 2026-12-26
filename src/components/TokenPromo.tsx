@@ -12,7 +12,7 @@ export function TokenPromo() {
       </p>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm font-bold sm:mt-4 sm:gap-y-2">
         <a data-link="minepad" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center hover:underline">
-          Buy on Minepad ↗
+          Launch ↗
         </a>
         <a data-link="jupiter" hidden suppressHydrationWarning href="#" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center hover:underline">
           Buy on Jupiter ↗

@@ -107,10 +107,10 @@ export function SolanaLaunch() {
       if (devBuySol.trim()) form.set("devBuySol", devBuySol.trim());
       const response = await fetch("/api/solana/prepare", { method: "POST", body: form });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not prepare the Minepad launch.");
+      if (!response.ok) throw new Error(data.error ?? "Could not prepare the launch.");
       setPrepared(data);
     } catch (cause) {
-      setProblem(cause instanceof Error ? cause.message : "Could not prepare the Minepad launch.");
+      setProblem(cause instanceof Error ? cause.message : "Could not prepare the launch.");
     } finally {
       setBusy(false);
     }
@@ -176,14 +176,14 @@ export function SolanaLaunch() {
     <div className="card launch-form-card">
       <div className="launch-form-heading">
         <div>
-          <p className="eyebrow">Solana · Minepad</p>
+          <p className="eyebrow">Solana · Launch</p>
           <h2 className="launch-section-title">Token details</h2>
         </div>
         <button type="button" className="btn btn-sm launch-connect" onClick={() => void connect()}>
           {payer ? `Connected ${payer.slice(0, 5)}…${payer.slice(-4)}` : "Connect wallet"}
         </button>
       </div>
-      <p className="launch-form-copy">Fill in your coin details, review every Minepad transaction, then sign on Solana mainnet.</p>
+      <p className="launch-form-copy">Fill in your coin details, review every launch transaction, then sign on Solana mainnet.</p>
 
       <form className="launch-fields" onSubmit={(event) => void prepare(event)}>
         <div className="launch-identity-grid">
@@ -309,18 +309,18 @@ export function SolanaLaunch() {
                 <div className="launch-network-list">
                   <span className="launch-network-pill is-mainnet">mainnet-beta</span>
                 </div>
-                <span className="launch-hint">Minepad token launches deploy on mainnet-beta.</span>
+                <span className="launch-hint">Token launches deploy on mainnet-beta.</span>
               </div>
             </div>
           </details>
         </div>
         <div className="launch-terms">
-          <span>Minepad sets supply and the bonding curve</span>
+          <span>Launch sets supply and the bonding curve</span>
           <span>Optional initial buy, up to 5 SOL</span>
           <span>Mainnet launch</span>
         </div>
         <button type="submit" className="btn btn-primary launch-submit" disabled={busy || !payer || !logoFile || (launchDone && verified?.verified !== true)}>
-          {busy ? "Working…" : "Prepare Minepad launch"}
+          {busy ? "Working…" : "Prepare launch"}
         </button>
       </form>
 
@@ -348,7 +348,7 @@ export function SolanaLaunch() {
           ))}
           {!launchDone && (
             <button type="button" className="btn btn-primary mt-4" disabled={busy} onClick={() => void signAndDeploy()}>
-              {busy ? "Signing…" : `Sign & launch on Minepad (${prepared.transactions.length} approval${prepared.transactions.length === 1 ? "" : "s combined into one"})`}
+              {busy ? "Signing…" : `Sign & launch (${prepared.transactions.length} approval${prepared.transactions.length === 1 ? "" : "s combined into one"})`}
             </button>
           )}
         </div>
@@ -367,7 +367,7 @@ export function SolanaLaunch() {
         <div className="mt-4 border border-rule p-4">
           {typeof verified.launchUrl === "string" && (
             <a className="btn btn-sm" href={verified.launchUrl} target="_blank" rel="noreferrer">
-              Open Minepad coin
+              Open coin
             </a>
           )}
           <pre className="mt-4 max-h-80 overflow-auto text-xs">{JSON.stringify(verified, null, 2)}</pre>

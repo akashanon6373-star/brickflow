@@ -11,13 +11,12 @@ export default function LaunchPage() {
           {[0, 1].map((copy) => (
             <span className="launch-ticker-copy" key={copy}>
               <span>Launch through official platforms</span><b>✦</b>
-              <span>Minepad on Solana</span><b>✦</b>
-              <span>Montra on Elysium</span><b>✦</b>
+              <span>Launch on Solana</span><b>✦</b>
               <span>Review before you sign</span><b>✦</b>
             </span>
           ))}
         </div>
-        <span className="sr-only">Minepad on Solana. Montra on Elysium. Review every launch before signing.</span>
+        <span className="sr-only">Launch on Solana. Review every launch before signing.</span>
       </div>
       <section className="launch-container launch-intro">
         <p className="eyebrow">Coin launchpad</p>

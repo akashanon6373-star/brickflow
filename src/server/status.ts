@@ -7,7 +7,6 @@ import { getMarket } from "./market";
 import { getSolanaConfig } from "./solana/config";
 import { memoryNonceStore, type NonceStore } from "./solana/intent";
 import { outboundWebhooks, webhooksLive } from "./webhooks";
-import { getElysiumConfig } from "./elysium/config";
 import { pollMontraTrades } from "./cloud/montra-trades";
 import { pollPumpTrades } from "./cloud/pump-trades";
 
@@ -46,7 +45,6 @@ export function integrationStatus(): Integration[] {
   const solana = getSolanaConfig();
   const solanaReady = !solana.locked && solana.intentSecret !== undefined;
   const mainnet = solana.cluster === "mainnet-beta";
-  const elysium = getElysiumConfig();
   const provider = aiProvider();
 
   return [
@@ -106,14 +104,6 @@ export function integrationStatus(): Integration[] {
         : !solana.intentSecret
           ? "Add the required server-side signing protection to enable transactions."
           : `${mainnet ? "MAINNET (real funds)" : solana.cluster}. Limit ${solana.maxTxSol} SOL per transfer.`,
-    },
-    {
-      id: "elysium",
-      name: "Elysium · Montra launches",
-      state: elysium.locked ? "not-configured" : "working",
-      detail: elysium.locked
-        ? "Elysium launches are locked until the Montra server configuration is complete."
-        : `Montra token launches on Elysium chain ${elysium.chainId} using HYPE. Deployment cap: ${elysium.maxDeployNative} HYPE.`,
     },
     {
       id: "swaps",

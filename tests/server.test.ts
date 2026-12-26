@@ -10,7 +10,6 @@ import { runDeployment, tick, type RunnerOptions } from "@/server/cloud/runner";
 import { memoryCloudStore, type Deployment } from "@/server/cloud/store";
 import { getSolanaConfig } from "@/server/solana/config";
 import { prepareLaunch } from "@/server/solana/tx";
-import { getElysiumConfig } from "@/server/elysium/config";
 import { INTENT_TTL_MS, memoryNonceStore, openIntent, sealIntent, verifySigned } from "@/server/solana/intent";
 import { integrationStatus } from "@/server/status";
 import { outboundWebhooks } from "@/server/webhooks";
@@ -96,39 +95,6 @@ describe("solana configuration", () => {
     expect(getSolanaConfig().locked).toMatch(/Mainnet is locked/);
     vi.stubEnv("SOLANA_ALLOW_MAINNET", "true");
     expect(getSolanaConfig().locked).toBeUndefined();
-  });
-
-  describe("elysium configuration", () => {
-    it("defaults to Montra and keeps mainnet launches locked until explicitly enabled", () => {
-      vi.stubEnv("ELYSIUM_RPC_URL", "");
-      vi.stubEnv("ELYSIUM_CHAIN_ID", "");
-      vi.stubEnv("ELYSIUM_ALLOW_MAINNET", "");
-      vi.stubEnv("TX_INTENT_SECRET", "");
-      expect(getElysiumConfig()).toMatchObject({
-        rpcUrl: "https://rpc.montramarkets.xyz",
-        chainId: 99901,
-      });
-      expect(getElysiumConfig().locked).toMatch(/ELYSIUM_ALLOW_MAINNET/);
-
-      vi.stubEnv("ELYSIUM_RPC_URL", "https://rpc.example");
-      vi.stubEnv("ELYSIUM_CHAIN_ID", "12345");
-      vi.stubEnv("ELYSIUM_ALLOW_MAINNET", "true");
-      expect(getElysiumConfig().locked).toMatch(/chain ID 99901/);
-
-      vi.stubEnv("ELYSIUM_CHAIN_ID", "99901");
-      expect(getElysiumConfig().locked).toMatch(/TX_INTENT_SECRET/);
-
-      vi.stubEnv("TX_INTENT_SECRET", SECRET);
-      expect(getElysiumConfig()).toMatchObject({
-        chainId: 99901,
-        locked: undefined,
-        maxDeployNative: 1,
-      });
-
-      vi.stubEnv("ELYSIUM_RPC_URL", "not a url");
-      expect(() => getElysiumConfig()).not.toThrow();
-      expect(getElysiumConfig().locked).toMatch(/HTTPS Montra RPC/);
-    });
   });
 
   it("rejects unknown clusters, bad limits and short secrets", () => {
@@ -366,7 +332,7 @@ describe("AI builder without a key", () => {
 
 describe("integration status and webhooks", () => {
   it("reports demo and not-configured states honestly with no configuration", () => {
-    for (const name of ["GROQ_API_KEY", "GROQ_MODEL", "ANTHROPIC_API_KEY", "MARKET_DATA_PROVIDER", "WEBHOOK_LIVE", "NEXT_PUBLIC_SUPABASE_URL", "TX_INTENT_SECRET", "ELYSIUM_RPC_URL", "ELYSIUM_CHAIN_ID", "ELYSIUM_ALLOW_MAINNET"]) {
+    for (const name of ["GROQ_API_KEY", "GROQ_MODEL", "ANTHROPIC_API_KEY", "MARKET_DATA_PROVIDER", "WEBHOOK_LIVE", "NEXT_PUBLIC_SUPABASE_URL", "TX_INTENT_SECRET"]) {
       vi.stubEnv(name, "");
     }
     const integrations = integrationStatus();
@@ -379,7 +345,6 @@ describe("integration status and webhooks", () => {
       "cloud-auth": "not-configured",
       "cloud-runner": "not-configured",
       solana: "not-configured",
-      elysium: "not-configured",
       swaps: "not-configured",
     });
     expect(JSON.stringify(integrations)).not.toMatch(/(?:GROQ_API_KEY|ANTHROPIC_API_KEY|TX_INTENT_SECRET)/);
